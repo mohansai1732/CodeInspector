@@ -1,0 +1,17 @@
+node_modules/
+.env*
+!.env.example
+.DS_Store
+reports/
+*.private.json
+*.log
+.sites-runtime/
+dist/
+worker/index.js
+*.zip
+__pycache__/
+.venv/
+coverage/
+.vscode/
+.idea/
+.openai/
