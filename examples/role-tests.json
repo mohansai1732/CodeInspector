@@ -1,0 +1,8 @@
+{
+  "repo": "sample/orbit-api",
+  "tests": [
+    {"role":"Guest","action":"view public page","expected":"allow","actual":"allow"},
+    {"role":"Guest","action":"edit team settings","expected":"deny","actual":"allow"},
+    {"role":"Owner","action":"edit team settings","expected":"allow","actual":"allow"}
+  ]
+}

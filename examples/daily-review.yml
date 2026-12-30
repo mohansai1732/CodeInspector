@@ -1,0 +1,29 @@
+# Optional. Install in the CodeInspector source repository only. See README before enabling.
+name: CodeInspector review
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 2 * * *'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check selected repositories
+        env:
+          GH_TOKEN: ${{ secrets.CODEINSPECTOR_READ_TOKEN }}
+          TARGETS: ${{ vars.CODEINSPECTOR_REPOS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -ra repos <<< "$TARGETS"
+          if [[ -z "$GH_TOKEN" || ${#repos[@]} -eq 0 ]]; then
+            echo "Missing read token or repository list."
+            exit 2
+          fi
+          node cli.mjs --gate -- "${repos[@]}"

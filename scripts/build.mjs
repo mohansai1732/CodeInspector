@@ -1,0 +1,23 @@
+import {readFile,mkdir,writeFile,copyFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+process.chdir(fileURLToPath(new URL('..',import.meta.url)))
+const allow=[
+  'index.html','mark.svg','style.css','app.js','core.js','github.js','demo.js','agent.js',
+  'ui.js','generator.js','weights.js','sw.js','brief.js','diagnostics.js'
+]
+const mime={js:'text/javascript',html:'text/html; charset=utf-8',svg:'image/svg+xml',ttf:'font/ttf',css:'text/css',txt:'text/plain'}
+const assets={}
+for(const file of allow)assets['/'+file]=[mime[file.split('.').pop()],(await readFile('web/'+file)).toString('base64')]
+const lib=(await readFile('lib/ai.mjs','utf8')).replace(/^export /gm,'')
+const handler=await readFile('worker/entry.mjs','utf8')
+const artifact=lib+'\nconst assets='+JSON.stringify(assets)+'\n'+handler
+await mkdir('dist/server',{recursive:true})
+await mkdir('dist/.openai',{recursive:true})
+await writeFile('dist/server/index.js',artifact)
+try{await copyFile('.openai/hosting.json','dist/.openai/hosting.json')}
+catch(e){
+  if(e.code!=='ENOENT')throw e
+  // Standalone releases do not carry a private deployment identity.
+  await writeFile('dist/.openai/hosting.json','{}\n')
+}
+console.log('Built single ESM worker with '+allow.length+' allowlisted assets')

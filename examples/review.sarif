@@ -1,0 +1,11 @@
+{
+  "version": "2.1.0",
+  "runs": [{
+    "tool": {"driver": {"name":"Example quality checks"}},
+    "results": [{
+      "ruleId":"SAMPLE-001", "level":"warning",
+      "message":{"text":"Check the example configuration."},
+      "locations":[{"physicalLocation":{"artifactLocation":{"uri":"example/settings.js"},"region":{"startLine":8}}}]
+    }]
+  }]
+}

@@ -1,0 +1,90 @@
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {pathToFileURL} from 'node:url'
+import {instruction} from './web/agent.js'
+
+import {settings} from './lib/config.mjs'
+import {createAI,dispatchAI} from './lib/ai.mjs'
+const types={html:'text/html; charset=utf-8',svg:'image/svg+xml',css:'text/css',js:'text/javascript',ttf:'font/ttf'}
+export async function ollama(input,request=globalThis.fetch) {
+  if(typeof input!=='string'||!input.length||input.length>6500) throw new Error('Invalid prompt')
+  const result=await request('http://127.0.0.1:11434/api/chat',{
+    method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
+    body:JSON.stringify({model:'qwen2.5:1.5b',stream:false,options:{temperature:0,num_predict:220,num_ctx:4096},
+      messages:[{role:'system',content:instruction},{role:'user',content:input}]}),
+    signal:AbortSignal.timeout(45000)
+  })
+  if(!result.ok) throw new Error('Local model unavailable')
+  const text=(await result.json()).message?.content
+  if(typeof text!=='string') throw new Error('Invalid completion')
+  return text
+}
+export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=null){
+  const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port])
+  if(hostedOrigin)hosts.add(new URL(hostedOrigin).host)
+  const expectedOrigin=req=>hostedOrigin||'http://'+req.headers.host
+  let running=false
+  return async function handler(req,res){
+    const finish=(status,text='',mime='text/plain')=>{
+      res.writeHead(status,{'Content-Type':mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+        'X-Frame-Options':'DENY','Referrer-Policy':'no-referrer'})
+      res.end(text)
+    }
+    if(hostedOrigin && req.url==='/healthz' && req.method==='GET')return finish(200,'ok')
+    if(!hosts.has(req.headers.host))return finish(403)
+    if(req.url.startsWith('/api/')){
+      let raw=''
+      if(req.method==='POST'){
+        if(req.headers.origin!==expectedOrigin(req)||req.headers['content-type']!=='application/json')return finish(403)
+        const bytes=[]
+        let length=0
+        try{
+          for await(const chunk of req){
+            length+=chunk.length
+            if(length>4096)return finish(413)
+            bytes.push(chunk)
+          }
+        }catch{return finish(400)}
+        raw=Buffer.concat(bytes).toString()
+      }
+      const [status,data]=await dispatchAI(ai,req.url,req.method,raw)
+      return finish(status,JSON.stringify(data),'application/json')
+    }
+    if(req.method==='POST'&&req.url==='/local/answer'){
+      if(hostedOrigin)return finish(404)
+      if(req.headers.origin!==expectedOrigin(req)||req.headers['content-type']!=='application/json')return finish(403)
+      if(running)return finish(429)
+      running=true
+      try {
+        const parts=[]
+        let len=0
+        for await (const chunk of req){
+          len+=chunk.length
+          if(len>20000)return finish(413)
+          parts.push(chunk)
+        }
+        const {input}=JSON.parse(Buffer.concat(parts).toString())
+        const text=await generate(input)
+        return finish(200,JSON.stringify({text}),'application/json')
+      }catch{return finish(503,'Local model unavailable')}
+      finally{running=false}
+    }
+    if(!['GET','HEAD'].includes(req.method))return finish(405)
+    const path=req.url.split('?')[0]
+    const file=path==='/'?'index.html':path.slice(1)
+    if(!/^(?:fonts\/)?[\w-]+\.(html|js|css|svg|ttf)$/.test(file))return finish(404)
+    try{
+      const raw=await readFile(new URL('./web/'+file,import.meta.url))
+      return finish(200,req.method==='HEAD'?'':raw,types[file.split('.').pop()])
+    }catch{return finish(404)}
+  }
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+  const config=settings()
+  const flag=process.argv.indexOf('--port')
+  const port=Number(flag>=0?process.argv[flag+1]:config.PORT||8787)
+  if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Set PORT between 1024 and 65535')
+  const hostedOrigin=config.RENDER==='true'?new URL(config.RENDER_EXTERNAL_URL).origin:null
+  // Public demo must not expose shared provider quota.
+  createServer(localHandler(port,ollama,createAI(hostedOrigin?{}:config),hostedOrigin)).listen(port,hostedOrigin?'0.0.0.0':'127.0.0.1',()=>console.log('CodeInspector is ready at http://127.0.0.1:'+port))
+}

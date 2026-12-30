@@ -1,0 +1,11 @@
+{
+  "numFailedTests": 1,
+  "testResults": [{
+    "name":"tests/cart.test.js",
+    "status":"failed",
+    "assertionResults":[
+      {"title":"adding two items updates the total","status":"passed"},
+      {"title":"removing the final item clears the total","status":"failed"}
+    ]
+  }]
+}
