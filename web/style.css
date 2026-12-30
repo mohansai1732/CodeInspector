@@ -264,3 +264,19 @@ main>.notice,#progress:not(:empty){margin-bottom:18px}
 .brief p,.choices,.notice,.answer summary{overflow-wrap:anywhere}
 .chat-bottom .link{text-align:left}
 @media(max-width:380px){.brief .section-head{flex-wrap:wrap}}
+
+.account-btn{color:var(--green);background:#eff8f4;border-color:#d5e7df;font-weight:700}
+.workspace .identity{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:13px 15px;background:var(--soft);border-radius:12px}
+.workspace .identity>div{min-width:0;overflow-wrap:anywhere}
+.workspace small,.past small{display:block}
+.workspace summary{cursor:pointer;font-weight:600;padding:6px 0}
+.workspace .choices{max-height:205px;overflow:auto;overflow-wrap:anywhere}
+.workspace .past{list-style:none;margin:0;padding:0;max-height:185px;overflow:auto}
+.past li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#account-message{display:block;color:var(--green);font-weight:600;overflow-wrap:anywhere}
+#account-message:empty{display:none}
+#login-form input[type=email]{width:100%;padding:12px;border:1px solid var(--edge);border-radius:9px}
+@media(max-width:1050px){.bar{gap:12px}nav{gap:12px}.tools .account-btn{padding:0 9px}}
+@media(max-width:880px){.bar{flex-wrap:wrap;height:auto;gap:0;padding-top:13px}nav{order:3;width:100%;justify-content:space-evenly;height:50px;margin-top:6px}}
+@media(max-width:420px){.tools .account-btn{font-size:.79rem;padding:0 7px;height:34px}.logo{font-size:1.1rem;gap:4px}.logo img{width:22px}}
+@media(max-width:365px){.logo img{display:none}.tools .btn.icon,.tools .ask{width:28px}.tools{gap:1px}.logo{font-size:1rem}}

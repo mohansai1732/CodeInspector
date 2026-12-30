@@ -30,7 +30,8 @@ function project(kind,data){
   switch(kind){
     case 'list':return rows.map(({full_name,archived})=>({full_name,archived}))
     case 'secret':return rows.map(({number,state,created_at})=>({number,state,created_at}))
-    case 'bug':return rows.map(({number,title,state,created_at,pull_request})=>({number,title,state,created_at,pull_request:!!pull_request}))
+    case 'bug':return rows.map(({number,title,state,created_at,pull_request,labels})=>({number,title,state,created_at,pull_request:!!pull_request,
+      labels:labels?.filter(l=>l.name?.toLowerCase()==='critical').map(()=>({name:'critical'}))}))
     case 'code':return rows.map(a=>({
       number:a.number,state:a.state,created_at:a.created_at,tool:{name:a.tool?.name},
       rule:{id:a.rule?.id,description:a.rule?.description,name:a.rule?.name,severity:a.rule?.severity,security_severity_level:a.rule?.security_severity_level},
@@ -45,7 +46,7 @@ function project(kind,data){
   }
 }
 export function github(token='',request=globalThis.fetch) {
-  if(token && !/^[\w.-]{8,300}$/.test(token)) throw new Error('Invalid token format. Never use your GitHub password.')
+  if(token && !/^[\w.~+\/=\-]{8,2048}$/.test(token)) throw new Error('Invalid token format. Never use your GitHub password.')
   // Client-scoped cache, discarded on disconnect. No cached data crosses accounts.
   const cache=new Map()
   let blockedUntil=0
@@ -210,7 +211,7 @@ export function buildResult(name,data,branch){
 }
 export function bugResult(name,data) {
   const items=requireList(data).filter(row=>!row.pull_request && row.state==='open').map(row=>
-    finding(name,'bug',String(row.number),'Low',row.title,`Open issue #${row.number} carries the bug label. The report has not been independently verified.`,row.created_at,row.number))
+    finding(name,'bug',String(row.number),row.labels?.some(l=>l.name?.toLowerCase()==='critical')?'Critical':'Low',row.title,`Open issue #${row.number} carries the bug label. The report has not been independently verified.`,row.created_at,row.number))
   return {items,note:items.length+' open issue'+(items.length===1?'':'s')+' labeled bug'}
 }
 export function dependencyResult(name,data) {

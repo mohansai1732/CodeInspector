@@ -1,34 +1,46 @@
-# CodeInspector 2
+# CodeInspector
 
-A read-only GitHub review agent for developers who maintain several projects. It compares new and previous reports, flags permission test mismatches, and explains results with local retrieval and optional Gemini or Grok. The dashboard, command line and tests use Node.js and plain JavaScript. No runtime packages are required.
+**An Agentic AI and RAG-powered software analysis platform.**
 
-**What it can tell you** — Which recorded check failed, which alert deserves attention, which role test returned the wrong decision and which checks are missing.
+[Live dashboard](https://codeinspector-7za3.onrender.com) · [Firebase, GitHub App, email and Render setup](docs/SETUP.md) · [Environment template](.env.example) · [Design and evaluation](docs/DESIGN.md)
 
-**Limits** — CodeInspector reads existing reports. It does not clone or run projects, test live endpoints, change repository settings or establish that every bug has been found. A missing workflow is a coverage gap. A reported alert still needs verification.
+CodeInspector collects existing GitHub alerts and CI results, compares permission test outcomes, and answers questions with links to evidence. Sign in to monitor selected personal repositories and receive email at your verified address. The demo, local retrieval and explanations work without a paid model.
 
-## Start on your computer
+## Try it
 
-1. Install [Node.js 22 or newer](https://nodejs.org/). Extract the entire ZIP and open the CodeInspector folder in your editor.
-2. Open the hidden `.env` beside `package.json`. A blank copy ships in the ZIP. In a Git checkout, copy `.env.example` to `.env` first. Keep the file private.
-3. For free use, leave all keys empty or enter a [Google AI Studio key](https://aistudio.google.com/apikey) for a free-tier project with billing disabled. A separate project makes usage easier to track. Leave `ENABLE_GROK=false`. Never paste credentials into chat or browser developer tools.
-4. In that folder run the following two commands. The first checks which settings are present without printing their values or making network requests.
+- **Demo** — Open the dashboard and choose **Review all**. Ask “What should I fix first?” and expand the sources. **Check coverage** shows what could be read.
+- **Public projects** — Choose **Connect GitHub** for a temporary review in the current tab. A GitHub username or repository URL is enough for public results.
+- **Personal workspace** — Once the [owner configuration](docs/SETUP.md) is complete, create an account, verify email, install the GitHub App and connect it. Select up to 12 personal repositories, choose optional syntax checks and critical email, then **Save & review**. A personal access token is unnecessary for this flow.
+
+## What counts as critical
+
+An **open** GitHub issue with both `bug` and `critical` labels, or an open **Critical** Dependabot or code scanning alert, can trigger an opt-in email. CodeInspector checks live evidence again when it receives a signed event. Manual account reviews also check for missed alerts. Imported reports, demo findings and unauthenticated reviews cannot send email. The email omits project details and links back to the app. Free hosting can sleep, so delivery is best effort.
+
+The optional source check parses a bounded sample of JavaScript and JSON on the server without executing project code. The rest of the review depends on existing reports. A syntax pass, a missing workflow or an empty alert feed cannot establish that a project is secure or bug-free.
+
+## Run locally
+
+Install [Node.js 22 or newer](https://nodejs.org/). In a new checkout run the following commands. Skip the copy if you already have a private `.env`.
 
 ```sh
+npm ci
+cp .env.example .env
 npm run doctor
 npm start
 ```
 
-5. Open [CodeInspector on this computer](http://127.0.0.1:8787/). Use **Settings → Answer engine** to confirm the selected engine. Restart the server and reload the page after changing keys. Settings report key presence. To verify both Gemini routes, run `npm run check:gemini` once in a second terminal. It requests two synthetic reviews from Google and consumes quota. It sends no real report.
-6. Use **Connect GitHub** to choose projects. In demo mode, **Run check** refreshes the fictional examples. **Review all** opens a grouped review. Expand any numbered source to see the local evidence. **Check coverage** shows which results were available.
+Open [the local dashboard](http://127.0.0.1:8787/). Windows PowerShell users can use `Copy-Item .env.example .env`. The doctor checks presence without printing secrets or contacting providers. Restart after changes. Keep credentials out of Git and web directories. Leave cloud keys blank for local explanations. Use the [Render-specific block](docs/SETUP.md#4-enter-the-values-on-render) for the hosted service.
 
-If a shell blocks the npm launcher on Windows, use `npm.cmd run doctor` and `npm.cmd start`. You can also start directly with `node server.mjs`.
+## Technology
+
+Node.js serves the dashboard and APIs. Firebase Authentication verifies users and Firebase Admin stores account preferences and 25 recent review summaries in Firestore. GitHub App installation tokens authorize repository reads. Acorn and JSON.parse check syntax. Resend delivers mail over HTTPS. A local BM25 index retrieves notes, findings and review guidance for the answer engine.
 
 ## AI and cost controls
 
 | Environment setting | How it works |
 | --- | --- |
-| `GOOGLE_API_KEY` | Enables automatic Gemini selection. `GEMINI_API_KEY` is also recognized. |
-| `GROK_API_KEY` | Optional xAI Grok key. `XAI_API_KEY` is also recognized. A Groq key belongs to a different service. |
+| `GOOGLE_API_KEY` | Enables local Gemini selection. Render also requires ENABLE_HOSTED_GEMINI=true and a verified sign-in. `GEMINI_API_KEY` is also recognized. |
+| `GROK_API_KEY` | Optional local xAI Grok key. `XAI_API_KEY` is also recognized. A Groq key belongs to a different service. |
 | `ENABLE_GROK` | Defaults to `false`. Grok 4.3 requires `true`, a key and explicit engine selection or `--ai grok`. It may incur charges. There is no automatic Grok fallback or Grok watch mode. |
 | `GH_TOKEN` | Optional GitHub fine-grained read-only token used by the CLI. The browser has its own separate in-memory GitHub connection. |
 | `PORT` | Defaults to 8787. Use an unused port between 1024 and 65535. |
@@ -59,7 +71,7 @@ Enter a username, `owner/repo` or GitHub repository URL. The picker lists up to 
 | Role tests | Expected and observed allow or deny decisions for each role and action |
 | Notes | Local text or Markdown passages used for retrieval, with expandable citations |
 
-For private data or existing security alerts, use a short-lived [fine-grained token](https://github.com/settings/personal-access-tokens/new) restricted to the selected repositories. Grant only the read permissions needed for your checks, such as Actions, Contents, Issues, Checks where available, Dependabot alerts, Code scanning alerts and Secret scanning alerts. Feature and token support vary. Open **Include security alerts or private repositories** in a trusted copy of the dashboard. Enter the GitHub token there only. The tab sends it directly to GitHub. Reload or choose **Settings → Disconnect & clear** to drop the session. Revoke unused credentials in GitHub.
+For a temporary review on a trusted local copy, you can also use a short-lived [fine-grained token](https://github.com/settings/personal-access-tokens/new) restricted to the selected repositories. Grant only the read permissions needed for your checks, such as Actions, Contents, Issues, Checks where available, Dependabot alerts, Code scanning alerts and Secret scanning alerts. Feature and token support vary. Open **Include security alerts or private repositories** in a trusted copy of the dashboard. Enter the GitHub token there only. The tab sends it directly to GitHub. Reload or choose **Settings → Disconnect & clear** to drop the session. Revoke unused credentials in GitHub.
 
 ## Try the demo
 
@@ -101,10 +113,8 @@ npm run build
 
 See [design and research](docs/DESIGN.md) for the data flow, validation, scaling limits and source links. The cloud provider layer lives in `lib/ai.mjs`. The GitHub adapter, local retrieval, diagnostics and web app live in `web/`. The CLI shares those modules. `model/train.py` reproduces the bundled recurrent model with Python and NumPy.
 
-## Résumé line
+Run `npm run verify` to run the tests, retrieval evaluation and worker build together. The account tests simulate external providers and include a local HTTP integration test. The [live checklist](docs/SETUP.md#5-sign-in-and-test-one-alert) covers OAuth, provider permissions and real email delivery with your own credentials.
 
-Built a read-only GitHub monitoring agent in Node.js with BM25 retrieval, severity-based Gemini routing, CI and security report imports, permission test comparisons, deduplicated notifications and a local fallback.
+## Deployment
 
-## Render public demo
-
-Deploy the repository using `render.yaml` (free Node web service), or configure build `npm test`, start `npm start`, health check `/healthz`. Render provides `PORT` and `RENDER_EXTERNAL_URL`. Public demo mode intentionally disables shared cloud API keys and local Ollama access; local mode retains Gemini/Grok support. Do not add shared provider keys to a public demo without authentication and per-user quotas. For local use copy `.env.example` to `.env` and enter keys there. Older Branchwatch JSON reports remain importable.
+Render runs the Node service using [render.yaml](render.yaml). The separate worker preview is for the dashboard demo and has no personal account backend. The hosted Node service starts in demo mode until the owner sets up Firebase. Never use a shared personal GitHub token. Hosted Grok and Ollama are disabled. See [setup and troubleshooting](docs/SETUP.md).

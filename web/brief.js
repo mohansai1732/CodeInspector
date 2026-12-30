@@ -1,7 +1,7 @@
 import {guideFor} from './core.js'
 // Convert real findings to bounded categories on the device. Keep all free text local.
 const categoryByKind={
-  analysis:'scanner_alert',secret:'credential_alert',code:'scanner_alert',dependency:'dependency_alert',
+  syntax:'compile_failure',analysis:'scanner_alert',secret:'credential_alert',code:'scanner_alert',dependency:'dependency_alert',
   branch:'unprotected_branch',build:'workflow_failure',ci:'failed_check',
   access:'permission_mismatch',bug:'bug_report',diagnostic:'test_or_lint_failure'
 }
@@ -33,8 +33,10 @@ export function profile(items,purpose='brief',provider='gemini'){
     omitted:buckets.size-groups.length
   }
 }
+let getAuth=async()=>({})
+export function setReviewAuth(fn){getAuth=fn}
 export async function requestReview(payload,request=fetch){
-  const data=await request('/api/review',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
+  const data=await request('/api/review',{method:'POST',headers:{'Content-Type':'application/json',...await getAuth()},credentials:'same-origin',
     redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(payload)})
   const result=await data.json()
   if(!data.ok||!result.text)throw Error(result.message||'Provider unavailable.')

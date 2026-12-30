@@ -7,6 +7,7 @@ function words(s){
   return (s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!stop.has(w)).map(w=>w.length>=4?w.replace(/(?<![su])s$/,''):w)
 }
 const vocabulary = {
+  syntax:'syntax parser javascript json parse',
   analysis:'sarif static analysis scanner reports',
   secret:'credential secrets secret leaked token',
   ci:'job ci commit check test builds checks workflow failed failure',
@@ -96,6 +97,7 @@ export function retrieve(q,reports,notes=[],focus=null) {
   if(kinds.length>1 && kinds.includes('bug') && !/\bbugs?\b/i.test(q)) kinds.splice(kinds.indexOf('bug'),1)
   if(/role tests?|test.*role|unauthorized|permission|guest|access control|(user|guest|role|allow|deny|permission|access).*(break|rule|restrict|access|edit|denied|allow)|break.*rules/i.test(q)) kinds.splice(0,kinds.length,'access')
   if(/security (issues|alerts|findings|problems)/i.test(q)) kinds.splice(0,kinds.length,'code','dependency','access','branch','secret','analysis')
+  if(/\bsyntax\b/i.test(q))kinds.splice(0,kinds.length,'syntax')
   if(/\bsarif\b/i.test(q))kinds.splice(0,kinds.length,'analysis')
   if(/\b(credential|credentials|secrets?|leaked|tokens?)\b/i.test(q))kinds.splice(0,kinds.length,'secret')
   if(/\b(lint|eslint|jest|vitest|assertion|diagnostics)\b/i.test(q))kinds.splice(0,kinds.length,'diagnostic')

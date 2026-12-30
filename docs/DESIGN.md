@@ -1,5 +1,7 @@
 # Design and research notes
 
+[Deployment and live test guide](SETUP.md) · [Dashboard](https://codeinspector-7za3.onrender.com)
+
 ## Problem and build plan
 
 A student maintaining multiple projects needs to answer three questions each day. What changed? Which result is most important? Which evidence supports the next step?
@@ -10,7 +12,7 @@ A student maintaining multiple projects needs to answer three questions each day
 | Apply policy | Compare observed and expected access decisions | Unexpected grant and denial produce distinct findings |
 | Rank changes | Use stable per-repository keys, severity and time | An identical refresh creates no new alert |
 | Answer questions | Retrieve relevant facts and guides, then generate a short cited answer locally | Changing a retrieved fact changes the answer without retraining |
-| Deploy | Bundle the UI and a small authenticated server API. Keep the watcher separate | No secrets, project report or private hosting identity in the client |
+| Deploy | Bundle the UI and a small authenticated server API. Keep the watcher separate | No server credentials in the client bundle |
 | Extend | Import test and SARIF results, follow pages and route summaries to optional providers | Keep raw results local, bound requests and mark incomplete feeds |
 
 ## Data flow
@@ -59,7 +61,8 @@ The monitor runs a bounded loop. It chooses authorized tools, checks independent
 | SARIF 2.1.0 | Existing errors get High priority, warnings Medium and other levels Low | Compact subset only. Ignores accepted suppressions, absent results and non-finding kinds. Does not resolve external references |
 | Workflow | Most recent run per workflow on the default branch. Failed runs get High priority | Pending, skipped and inconclusive runs are partial. No runs gets a Low coverage reminder |
 | Branch | An unprotected default branch gets Medium priority | The flag does not reveal detailed rules or application permissions |
-| Issue | Open issue with the bug label gets Low priority | Reported behavior requires verification. Pull requests are excluded |
+| Syntax | Acorn parses .js, .mjs and .cjs files. JSON.parse checks .json files. Errors get Medium priority | Opt-in on selected personal repositories only. Attempts up to 20 matching files on the default branch, 100 KB each and 600 KB total, with a soft loop deadline. No project execution. JSX, dialects and JSON with comments can produce false positives |
+| Issue | Open issue with the bug label gets Low priority. An additional critical label raises it to Critical | Reported behavior requires verification. Pull requests are excluded |
 | Role test | Expected deny with observed allow gets High. Expected allow with observed deny gets Medium | Test coverage, validity and freshness depend on the supplied test suite |
 
 Severity is a triage choice. A high-priority build failure may come from a test or infrastructure error. Matching results on a handful of roles cannot establish universal enforcement. Role evidence remains fixed across GitHub refreshes until replaced. Keys use a source, repository and stable issue number, workflow ID, branch marker or role/action pair.
@@ -88,7 +91,7 @@ Gemini 3.5 Flash-Lite covers routine work. Gemini 3.8 Flash takes critical group
 
 The server allows three distinct requests in flight, combines identical pending requests and caches up to 96 validated replies for ten minutes. It respects provider cooldowns with no automatic paid retry. A rolling minute limit and a Pacific calendar day limit apply per model in memory. The selected Google caps are below the supplied free-tier snapshot. The API project remains authoritative for token and request usage. Restarts, additional instances and other apps can consume additional quota.
 
-The current design targets a personal dashboard. Before expanding to a shared service, add tenant isolation, per-account budgets backed by shared durable storage, job queues and explicit retention rules. Keep privileged credentials and reports separate per account.
+The current design targets a personal dashboard. Before expanding beyond one web instance, move pending OAuth state and per-account request budgets to shared storage and add a durable webhook queue, retries and retention policies. Keep privileged credentials and reports separate per account.
 
 ### Training and validation
 
@@ -98,7 +101,7 @@ To reproduce the model, use Python 3 with NumPy installed. Run `python3 model/tr
 
 | Verification | Outcome and interpretation |
 | --- | --- |
-| Node suite | 46 passing tests including feed failures, alert redaction, import limits, provider routing, timeouts, caching, CLI export and local server controls |
+| Node suite | Regression tests include Firebase identity checks, installation restrictions, simulated Resend deliveries, webhook signatures, independent syntax checks, feed failures, alert redaction, import limits, provider routing, timeouts, caching, CLI export and local server controls |
 | Decoder controls | 144 of 144 supported combinations passed structural checks. These combinations are included in training |
 | Source selection | 22 of 22 hand-authored development cases after routing adjustments. These are regression checks for a fixed set of questions |
 | Browser | Version 2 read eight public projects, imported a failed assertion, displayed a local grouped review and exported a report that the CLI could reopen |
@@ -109,15 +112,21 @@ A credible next evaluation would freeze the routing logic, write a separate unse
 
 ## Privacy and operations
 
-All dashboard state lives in the current tab. The deployed files contain only code, synthetic examples, fonts and model weights. The live adapter uses GET requests to a fixed GitHub origin, omits cookies and refuses redirects. It reads issue and workflow metadata, without fetching source files, logs or issue comments separately. Exported reports can contain sensitive project metadata. Keep exports and local credentials out of version control. Uploaded notes can contain incorrect or malicious statements. Treat them as untrusted.
+Detailed reports, questions and notes stay in the current tab unless exported or passed to a selected local model. The optional account service processes GitHub responses on the server. The deployed files contain only code, synthetic examples, fonts and model weights. The report adapter uses GET requests to a fixed GitHub origin, omits cookies and refuses redirects. It reads issue and workflow metadata. Only the opted-in syntax check reads source blobs, which are discarded after parsing. Exported reports can contain sensitive project metadata. Keep exports and local credentials out of version control. Uploaded notes can contain incorrect or malicious statements. Treat them as untrusted.
 
-The browser Content Security Policy restricts network calls to the same origin and GitHub's REST API. The private local server binds to loopback and checks Host, Origin and media type. The review API limits JSON bodies to 4 KiB. The local Ollama handler sends a bounded prompt only to loopback. Keep both services private. The Google and Grok integrations are server-only. The dashboard never receives model keys.
+The browser Content Security Policy allows the service, GitHub REST and Firebase authentication services. Firebase web modules load from the Google CDN only when configured. The private local server binds to loopback and checks Host, Origin and media type. The review API limits JSON bodies to 4 KiB. The local Ollama handler sends a bounded prompt only to loopback. Keep both services private. The Google and Grok integrations are server-only. The dashboard never receives model keys.
+
+### Personal workspaces and mail
+
+The Node server on Render validates Firebase ID tokens with revocation checks and requires verified email. Firestore denies direct browser access. The server derives each document key from the authenticated UID. It stores the UID, GitHub owner and installation identifiers, login, repository selections, preferences, 25 recent summaries, the subscribed address and bounded mail state. It never writes passwords, GitHub tokens, raw code, issue text or report bodies to Firestore. Disconnect clears the workspace. A processed uninstall or authorization revocation also clears matching workspace data. Deleting the Firebase login through the app requires recent authentication.
+
+The GitHub installation is linked via a separate user authorization with PKCE, a single-use state value and a browser-bound HTTP-only cookie. State expires in ten minutes and is lost on restart. The server matches the GitHub user to a personal installation, then checks the chosen repository against the current installation and owner before review. An installation token for a review is limited to that repository. The App private key stays on the server.
+
+The server validates GitHub webhook signatures on the raw request, acknowledges receipt and re-fetches open findings. Only eligible GitHub reports from selected projects can trigger mail. The verified Firebase address must still match the address that opted in. A Firestore transaction reserves eligible items for one minute. Resend accepts an idempotency key based on the account, repository and finding identifiers. The app remembers up to 3,000 sent identifiers and caps accepted messages at 10 per rolling day per account. Provider acceptance does not guarantee inbox delivery. Concurrent different events can be skipped while a reservation is active. A subsequent manual review can reconcile still-open findings. Delivery is best effort, especially when the free instance sleeps.
 
 ### Deployment
 
-Run `npm start` for the local dashboard with `.env`. The separate `npm run dev` demo builds a read-only preview that has no provider credentials and no review POST route. Use `npm run build` to package an ESM worker in `dist/server/index.js`. The build uses an explicit list of browser assets and a server module. Its validation script checks the worker's fetch contract, sign-in handling and private-file exclusions. The downloadable source omits the private hosted project's identity.
-
-The hosted deployment relies on the platform's private audience and trusted identity header. The platform must strip user-supplied identity headers before injecting its own. Do not expose this handler directly on the public internet. Configure provider keys separately as private runtime bindings on a supported server. Rebuilding the bundle never copies local key values. A static host can serve the contents of `web/` for a local-inference demonstration with no model API.
+Use `npm ci` followed by `npm start` for the Node app, or follow the [Render guide](SETUP.md). A separate `npm run dev` demo builds a read-only preview. The allowlisted worker bundle produced by `npm run build` has no account backend. Its optional provider handler relies on a trusted private host that strips client-supplied identity headers. Do not expose that handler as a public API.
 
 ### Scheduled checks
 
@@ -137,4 +146,3 @@ GitHub can delay scheduled runs or disable them on inactive public repositories.
 - [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) informed the explicit expected and observed permission checks.
 - [RAG stages](https://www.elastic.co/what-is/retrieval-augmented-generation), [Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api), [Ollama chat API](https://docs.ollama.com/api/chat) and [Qwen model sizes](https://ollama.com/library/qwen2.5) informed retrieval and local inference choices.
 - [Browser notifications](https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API), [Actions notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs), [scheduling](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) and [runner billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) describe operational limits.
-- The included DM Sans fonts are distributed with their SIL Open Font License in `web/fonts/OFL.txt`.

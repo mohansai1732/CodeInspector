@@ -2,9 +2,10 @@
 export const levels = ['Critical','High','Medium','Low']
 export const sources = {
   access:'Role tests', dependency:'Dependabot', code:'Code scanning',
-  secret:'Secret scanning', build:'GitHub Actions', ci:'Commit checks', branch:'Branch rules', bug:'Bug reports', diagnostic:'Test & lint reports', analysis:'SARIF reports'
+  secret:'Secret scanning', build:'GitHub Actions', ci:'Commit checks', branch:'Branch rules', bug:'Bug reports', diagnostic:'Test & lint reports', analysis:'SARIF reports',syntax:'Source syntax'
 }
 export const guides = {
+  syntax:{title:'Confirm the syntax error',text:'Open this file in the project editor and check syntax with your configured parser. Fix any confirmed error and rerun the check.',url:'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SyntaxError'},
   secret:{
     title:'Verify the credential alert',
     text:'Review the alert privately in GitHub. If a real credential was exposed, revoke or rotate it, review its recent use and move its replacement into a secret manager.',
@@ -142,7 +143,7 @@ export function importSnapshot(data){
     const r=report(raw.repo,raw.branch,raw.language,raw.at)
     for(const k of Object.keys(sources)) {
       const c=raw.checks[k]
-      if(['diagnostic','analysis'].includes(k)&&!c&&!raw.items.some(i=>i?.kind===k))continue
+      if(['diagnostic','analysis','syntax'].includes(k)&&!c&&!raw.items.some(i=>i?.kind===k))continue
       if(c && ['ok','partial','error','skip'].includes(c.state)) r.checks[k]=check(c.state,c.note)
       else r.checks[k]=check('skip','No evidence in this file.')
     }

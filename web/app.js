@@ -1,6 +1,7 @@
 import {sources,levels,guideFor} from './core.js'
 import {clean,allItems,count,compare,preserve,applyTests,importSnapshot,snapshot,evidenceURL} from './core.js'
-import {cloudReview,localBrief} from './brief.js'
+import {makeAccount} from './account.js'
+import {cloudReview,localBrief,setReviewAuth} from './brief.js'
 import {parseResults,withDiagnostics,standaloneReport} from './diagnostics.js'
 import {github,review,pollMinutes} from './github.js'
 import {answer,chunks} from './agent.js'
@@ -24,6 +25,7 @@ async function detectEngines(){
     if(!res.ok)return
     const data=await res.json()
     engines={gemini:data.gemini===true,grok:data.grok===true}
+    if(!['localhost','127.0.0.1'].includes(location.hostname)&&!account.verified())engines.gemini=false
     if(engines.gemini&&!engineSelected&&engine==='rnn'&&!$('engine')&&!$('chat'))engine='gemini'
     if(!busy&&!dlg.open&&page==='overview'&&document.activeElement===document.body)render()
   }catch{/* Static hosting keeps the built-in model. */}
@@ -91,7 +93,7 @@ function close(){if(dlg.open)dlg.close();dlg.replaceChildren()}
 function connectBtn(){return btn('connect',mode==='live'?'Manage GitHub':'Connect GitHub','github','primary')}
 function renderHeader(){
   $('nav').innerHTML=Object.entries(pages).map(([id,[title,ico]])=>`<button data-do="page" data-val="${id}" ${page===id?'aria-current="page"':''}>${icon(ico)}${title}</button>`).join('')
-  $('tools').innerHTML=btn('ask','Ask agent','spark','ask','','Ask agent')+`<span class="sep"></span><span class="notifier">${btn('inbox','','bell','icon','','Notifications') }${unread?'<b></b>':''}</span>`+btn('settings','','settings','icon','','Settings')
+  $('tools').innerHTML=account.button()+btn('ask','Ask agent','spark','ask','','Ask agent')+`<span class="sep"></span><span class="notifier">${btn('inbox','','bell','icon','','Notifications') }${unread?'<b></b>':''}</span>`+btn('settings','','settings','icon','','Settings')
 }
 function showPage(id){page=id;render();window.scrollTo(0,0)}
 function render(){
@@ -127,7 +129,7 @@ function overview(){
     `<div id="filter-line"></div><div id="results"></div>`,
     `<div class="row find-actions"><label class="search">${icon('search',17)}<input id="query" aria-label="Search findings" placeholder="Search findings" maxlength="100" value="${esc(filter.q)}"></label>${btn('filter','Filter','filter','compact')}</div>`,'findings')
   const repository=section('Repositories',reports.map((r,j)=>repoRow(r,j)).join(''),btn('page','View all','','link','repos'),'repo-card')
-  const checks=section('Check coverage',`<div class="source-list">${Object.entries(sources).filter(([k])=>!['diagnostic','analysis'].includes(k)||reports.some(r=>r.checks[k])).map(([k,label])=>{
+  const checks=section('Check coverage',`<div class="source-list">${Object.entries(sources).filter(([k])=>!['diagnostic','analysis','syntax'].includes(k)||reports.some(r=>r.checks[k])).map(([k,label])=>{
     const good=reports.filter(r=>r.checks[k]?.state==='ok').length
     return `<button data-do="coverage" data-val="${k}"><span>${icon(good===reports.length?'check':'info',16)}${label}</span><span class="check-count ${good===reports.length?'ready':''}">${good} / ${reports.length}</span></button>`
     }).join('')}</div>`,btn('coverage','','info','icon','','About coverage'),'coverage')
@@ -155,7 +157,7 @@ function showRows(){
     `<div class="empty">${icon('search',25)}<h3>${passed?'All supplied role tests matched':list().length?'No matching findings':'No findings in the available data'}</h3>${list().length?btn('reset','Clear filters','','link'):btn('coverage','Review coverage','','link')}</div>`
 }
 function coverageRows(r,kind=''){
-  return Object.entries(sources).filter(([k])=>(!kind||kind===k)&&(!['diagnostic','analysis'].includes(k)||r.checks[k])).map(([k,title])=>{
+  return Object.entries(sources).filter(([k])=>(!kind||kind===k)&&(!['diagnostic','analysis','syntax'].includes(k)||r.checks[k])).map(([k,title])=>{
     const c=r.checks[k]||{state:'skip',note:'No data'}
     return `<div class="check-row"><div><strong>${title}</strong><small>${esc(c.note)}</small></div><span class="status ${c.state}">${({ok:'Checked',skip:'Skipped',error:'Unavailable',partial:'Partial'})[c.state]}</span></div>`
   }).join('')
@@ -212,6 +214,7 @@ function startDemo(){
 }
 function connect(value=''){
   modal('Connect GitHub',`<form id="connection" class="fields" autocomplete="off">
+    ${account.linkButton()}
     <p>Read your repositories directly from GitHub. Connecting replaces the current session, including any imported notes.</p>
     <label>GitHub username or repository<input type="text" id="target" maxlength="180" placeholder="username or owner/repo" value="${esc(value)}" autocapitalize="none" spellcheck="false"></label>
     <details><summary>Include security alerts or private repositories</summary>
@@ -515,7 +518,8 @@ document.addEventListener('click',async e=>{
       case 'page':close();return showPage(v)
       case 'close':if($('running'))return stop();pending=null;return close()
       case 'stop':return stop()
-      case 'connect':pending=null;return connect()
+      case 'account':return await account.open()
+      case 'connect':pending=null;return api?.managed?account.open():connect()
       case 'run':return await checkNow()
       case 'brief':return await makeBrief()
       case 'more':rowLimit+=40;return showRows()
@@ -581,7 +585,12 @@ window.addEventListener('keydown',e=>{
 setInterval(()=>{
   if($('date')) $('date').innerHTML=icon('clock',15)+(mode==='file'?'Report from ':'Last checked ')+esc(age(new Date(last).toISOString()).toLowerCase())
 },60000)
+const account=makeAccount({modal,close,toast,renderHeader,detectEngines,
+  clear:()=>{runController++;busy=false;stop();startDemo()},
+  run:async (client,repos,poll)=>checkNow({client,names:repos,poll,automatic:false})
+})
+setReviewAuth(account.headers)
 startDemo()
-void detectEngines()
+void account.init().finally(detectEngines)
 const user=new URLSearchParams(location.hash.slice(1)).get('connect')
 if(user && /^[\w.\/-]{1,140}$/.test(user))connect(user)

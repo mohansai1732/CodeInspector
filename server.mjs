@@ -1,3 +1,4 @@
+import {service} from './lib/accounts.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
@@ -19,7 +20,7 @@ export async function ollama(input,request=globalThis.fetch) {
   if(typeof text!=='string') throw new Error('Invalid completion')
   return text
 }
-export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=null){
+export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=null,accounts=null){
   const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port])
   if(hostedOrigin)hosts.add(new URL(hostedOrigin).host)
   const expectedOrigin=req=>hostedOrigin||'http://'+req.headers.host
@@ -32,7 +33,15 @@ export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=n
     }
     if(hostedOrigin && req.url==='/healthz' && req.method==='GET')return finish(200,'ok')
     if(!hosts.has(req.headers.host))return finish(403)
+    if(accounts&&(/^\/api\/(?:account|github)\//.test(req.url)||req.url==='/api/config'))
+      return accounts.handle(req,res)
     if(req.url.startsWith('/api/')){
+      if(hostedOrigin&&req.url==='/api/review'&&req.method==='POST'){
+        if(!accounts||!ai.status().gemini)return finish(403,JSON.stringify({message:'Hosted AI is disabled.'}),'application/json')
+        try{await accounts.signed(req.headers)}
+        catch{return finish(401,JSON.stringify({message:'Sign in and verify your email.'}),'application/json')}
+      }
+
       let raw=''
       if(req.method==='POST'){
         if(req.headers.origin!==expectedOrigin(req)||req.headers['content-type']!=='application/json')return finish(403)
@@ -85,6 +94,8 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const port=Number(flag>=0?process.argv[flag+1]:config.PORT||8787)
   if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Set PORT between 1024 and 65535')
   const hostedOrigin=config.RENDER==='true'?new URL(config.RENDER_EXTERNAL_URL).origin:null
-  // Public demo must not expose shared provider quota.
-  createServer(localHandler(port,ollama,createAI(hostedOrigin?{}:config),hostedOrigin)).listen(port,hostedOrigin?'0.0.0.0':'127.0.0.1',()=>console.log('CodeInspector is ready at http://127.0.0.1:'+port))
+  const origin=hostedOrigin||config.APP_URL||'http://127.0.0.1:'+port
+  const accounts=service({...config,APP_URL:origin})
+  const hostedAI=config.ENABLE_HOSTED_GEMINI==='true'&&accounts.config.firebase?{...config,ENABLE_GROK:'false'}:{}
+  createServer(localHandler(port,ollama,createAI(hostedOrigin?hostedAI:config),hostedOrigin,accounts)).listen(port,hostedOrigin?'0.0.0.0':'127.0.0.1',()=>console.log('CodeInspector is ready at '+origin))
 }
