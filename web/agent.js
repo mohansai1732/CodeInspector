@@ -7,7 +7,8 @@ function words(s){
   return (s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!stop.has(w)).map(w=>w.length>=4?w.replace(/(?<![su])s$/,''):w)
 }
 const vocabulary = {
-  syntax:'syntax parser javascript json parse',
+  syntax:'syntax parser javascript json python java typescript jsx tsx source parse startup',
+  runtime:'runtime render build deploy logs crash startup npm dependency report',
   analysis:'sarif static analysis scanner reports',
   secret:'credential secrets secret leaked token',
   ci:'job ci commit check test builds checks workflow failed failure',
@@ -60,6 +61,33 @@ export function bm25(query,docs) {
     return {d,score}
   }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).map(x=>x.d)
 }
+// Local concept vectors supplement BM25, especially when symptoms and reports use different words.
+const topics=[
+  'startup start boot blank white screen initialize clerk launch configuration key missing environment',
+  'deployment deploy build render compiling compile compilation compiler bundle vite module install',
+  'crash exception runtime stack error typeerror referenceerror failed failure',
+  'dependency dependencies npm advisory package vulnerability vulnerabilities upgrade library patch',
+  'performance slow latency chunk bundle loading large',
+  'unexpected permission denial denied allowed role access guest restricted',
+  'test suite assertion fail failed integration regression',
+  'parse syntax parser typescript jsx invalid token'
+].map(t=>new Set(words(t)))
+function vector(text){
+  const terms=new Set(words(text))
+  const values=topics.map(topic=>[...topic].filter(w=>terms.has(w)).length)
+  const norm=Math.hypot(...values)||1
+  return values.map(x=>x/norm)
+}
+export function hybrid(q,docs){
+  const hits=bm25(q,docs),v=vector(q)
+  if(!v.some(Boolean))return hits
+  const score=new Map(hits.map((d,j)=>[d,1/(j+2)]))
+  for(const d of docs){
+    const similarity=vector(d.text).reduce((sum,x,i)=>sum+x*v[i],0)
+    if(similarity>=0.45)score.set(d,(score.get(d)||0)+0.42*similarity)
+  }
+  return [...score.keys()].sort((a,b)=>score.get(b)-score.get(a))
+}
 export function chunks(name,raw){
   if(!raw.trim()||raw.length>100000) throw new Error('Use a non-empty text or Markdown file under 100,000 characters.')
   const text=clean(raw,100000),docs=[]
@@ -87,7 +115,23 @@ export function retrieve(q,reports,notes=[],focus=null) {
   if(focus && allItems(reports).some(i=>i.id===focus.id)){
     return result(`${focus.title}. ${focus.evidence} [1]\n\n${guideFor(focus).text} [2]`,[doc(focus),guide(focus)],'explain')
   }
-  if(intent==='coverage'||/fully secure|all safe|what.*missed|blind spot/i.test(q)){
+  const summaries=allItems(scoped).filter(i=>!i.stale&&i.kind==='runtime'&&i.key.startsWith('summary'))
+  if(summaries.length&&/\b(npm|vulnerabilit(?:ies|y)|audit|dependencies|critical|moderate)\b/i.test(q)){
+    const refs=summaries.slice(0,4).map(doc)
+    const details=items.filter(i=>i.kind==='diagnostic'&&i.key.startsWith('npm-'))
+    if(!details.length||/how many|count|total|summary|logs?/i.test(q)){
+      const text=refs.map(({item:i},n)=>i.repo+' — '+i.evidence+' ['+(n+1)+']').join('\n')
+      return result(text+(summaries.length>4?'\nShowing four summaries. Select one repository to narrow the answer.':''),refs,'summarize')
+    }
+  }
+  if(/\b(clerk|crash|startup|blank|render|deploy(?:ment)?)\b/i.test(q)){
+    for(const r of scoped){
+      const error=r.items.find(i=>!i.stale&&i.kind==='runtime'&&i.key==='clerk')
+      const source=r.items.find(i=>!i.stale&&i.kind==='syntax'&&i.title.includes('VITE_CLERK_PUBLISHABLE_KEY'))
+      if(error&&source)return result(error.evidence+' [1]\n\n'+source.evidence+' [2] Confirm the log and source refer to the same deployment.',[doc(error),doc(source)],'explain')
+    }
+  }
+  if((intent==='coverage'&&!/crash|deploy|blank screen|startup|runtime|logs?/i.test(q))||/fully secure|all safe|what.*missed|blind spot/i.test(q)){
     if(gaps.length) return result(`${gaps.length} source checks were skipped, incomplete or unavailable. ${gaps[0].title} — ${gaps[0].text} [1] A missing check cannot establish safety.`,gaps.slice(0,4),'coverage')
     return result('The supplied sources all returned results. These checks cover only recorded evidence and cannot prove the projects are secure.',
       scoped.slice(0,4).map(r=>({type:'coverage',title:r.repo,text:Object.entries(r.checks).map(([k,s])=>sources[k]+' — '+s.note).join(' · ')})),'coverage')
@@ -103,9 +147,12 @@ export function retrieve(q,reports,notes=[],focus=null) {
   if(/\b(lint|eslint|jest|vitest|assertion|diagnostics)\b/i.test(q))kinds.splice(0,kinds.length,'diagnostic')
   if(!scoped.some(r=>r.checks.analysis)&&kinds.length>1&&kinds.includes('analysis'))kinds.splice(kinds.indexOf('analysis'),1)
   if(!scoped.some(r=>r.checks.diagnostic)&&kinds.length>1&&kinds.includes('diagnostic'))kinds.splice(kinds.indexOf('diagnostic'),1)
+  if(scoped.some(r=>r.checks.runtime||r.checks.syntax)&&/\b(deploy(?:ment)?|crash|render|startup|logs?|runtime|blank screen)\b/i.test(q))kinds.splice(0,kinds.length,'runtime','syntax','build','ci')
+  if(/\b(npm|vulnerabilit(?:ies|y)|audit)\b/i.test(q))kinds.splice(0,kinds.length,'runtime','dependency','diagnostic')
+  if(!scoped.some(r=>r.checks.runtime))kinds.splice(0,kinds.length,...kinds.filter(k=>k!=='runtime'))
   const useKinds=kinds.length && !/all findings|all alerts|all risks/i.test(q)
   const base=items.filter(i=>!useKinds||kinds.includes(i.kind)).map(doc)
-  const hits=bm25(q,[...base,...notes])
+  const hits=hybrid(q,[...base,...notes])
   const generic=/\b(summary|summarize|findings?|overview|alerts?|risks?|urgent|priority|first|top|critical|medium|high|low|attention|most severe|security|start|today)\b/i.test(q)
   if(hits[0]?.type==='note' && !/first|priorit/i.test(q)){
     const refs=hits.slice(0,3)
@@ -141,6 +188,7 @@ export function prompt(q,refs){
 }
 export async function answer(q,reports,{notes=[],focus=null,generate,neural=true,remote,request}={}){
   const result=retrieve(clean(q,500),reports,notes,focus)
+  if(['runtime','syntax'].includes(result.refs[0]?.item?.kind)||result.refs[0]?.item?.key?.startsWith('npm-'))return {...result,engine:'Local evidence'}
   let fallback={...result,engine:'Local search'}
   if(neural){try {fallback=grounded(result)} catch { /* keep evidence-only fallback */ }}
   if(remote && result.refs[0]?.item && !result.refs[0].item.stale){

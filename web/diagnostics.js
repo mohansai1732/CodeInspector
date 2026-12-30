@@ -1,3 +1,4 @@
+import {readLog,npmReport} from './logs.js'
 import {check,clean,finding,validRepo,report} from './core.js'
 // JSON results already produced by a team's test or lint tools. No test is run here.
 function basename(value){
@@ -52,7 +53,7 @@ export function withDiagnostics(r,d){
   if(!d)return r
   if(Array.isArray(d))return d.reduce(withDiagnostics,r)
   const kind=d.kind||'diagnostic'
-  if(!['analysis','diagnostic'].includes(kind)||d.items.some(i=>i.repo!==r.repo||i.kind!==kind))throw Error('Diagnostic repository mismatch.')
+  if(!['analysis','diagnostic','runtime'].includes(kind)||d.items.some(i=>i.repo!==r.repo||i.kind!==kind))throw Error('Diagnostic repository mismatch.')
   return {...r,items:[...r.items.filter(i=>i.kind!==kind),...d.items],checks:{...r.checks,[kind]:d.status}}
 }
 export function standaloneReport(name,raw){
@@ -93,4 +94,4 @@ export function sarif(name,raw){
   return {items,status:check(partial?'partial':'ok','SARIF · '+label(count,'result')+(ignored?' · '+ignored+' excluded':'')+
     (count>500?' · showing first 500':'')+(partial?' · incomplete':''))}
 }
-export const parseResults=(name,raw)=>raw?.runs?{kind:'analysis',...sarif(name,raw)}:{kind:'diagnostic',...diagnostics(name,raw)}
+export const parseResults=(name,raw)=>raw?.auditReportVersion===2?npmReport(name,raw):raw?.runtimeLog!==undefined?readLog(name,raw.runtimeLog):raw?.runs?{kind:'analysis',...sarif(name,raw)}:{kind:'diagnostic',...diagnostics(name,raw)}

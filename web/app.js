@@ -1,5 +1,6 @@
 import {sources,levels,guideFor} from './core.js'
 import {clean,allItems,count,compare,preserve,applyTests,importSnapshot,snapshot,evidenceURL} from './core.js'
+import {mount} from './portal.js'
 import {makeAccount} from './account.js'
 import {cloudReview,localBrief,setReviewAuth} from './brief.js'
 import {parseResults,withDiagnostics,standaloneReport} from './diagnostics.js'
@@ -90,19 +91,20 @@ function modal(title,body,cls=''){
   dlg.scrollTop=0
 }
 function close(){if(dlg.open)dlg.close();dlg.replaceChildren()}
-function connectBtn(){return btn('connect',mode==='live'?'Manage GitHub':'Connect GitHub','github','primary')}
+function connectBtn(){return btn('connect',account.user?'Add repository':'Connect GitHub','github','primary')}
 function renderHeader(){
   $('nav').innerHTML=Object.entries(pages).map(([id,[title,ico]])=>`<button data-do="page" data-val="${id}" ${page===id?'aria-current="page"':''}>${icon(ico)}${title}</button>`).join('')
-  $('tools').innerHTML=account.button()+btn('ask','Ask agent','spark','ask','','Ask agent')+`<span class="sep"></span><span class="notifier">${btn('inbox','','bell','icon','','Notifications') }${unread?'<b></b>':''}</span>`+btn('settings','','settings','icon','','Settings')
+  $('tools').innerHTML=btn('account',account.user?'Workspace':'Sign in','','account-btn')+btn('ask','Ask agent','spark','ask','','Ask agent')+`<span class="sep"></span><span class="notifier">${btn('inbox','','bell','icon','','Notifications') }${unread?'<b></b>':''}</span>`+btn('settings','','settings','icon','','Settings')
 }
 function showPage(id){page=id;render();window.scrollTo(0,0)}
 function render(){
   renderHeader()
+  if(!reports.length){main.innerHTML=`<div class="lead"><h1>Review a project</h1><div class="actions">${btn('logs','Review a log','upload')}${connectBtn()}</div></div><div id="progress"></div>`;return}
   const t=page==='overview'?'Security overview':pages[page][0]
   const when=mode==='file'?'Report from ':'Last checked '
   main.innerHTML=`<div class="lead"><div><div class="row title"><h1>${t}</h1><span class="mode ${mode}">${labels[mode]}</span></div>
   <div class="row date" id="date">${icon('clock',15)}${when}${esc(age(new Date(last).toISOString()).toLowerCase())}</div></div>
-  <div class="actions">${mode==='file'?btn('import','Import report','upload'):btn('run',busy?'Checking…':'Run check','refresh',busy?'loading':'')}${connectBtn()}</div></div>
+  <div class="actions">${btn('logs','Add logs','upload')}${mode==='file'?btn('import','Import report','upload'):btn('run',busy?'Checking…':'Run check','refresh',busy?'loading':'')}${connectBtn()}</div></div>
   <div id="progress" role="status">${busy?'Reading from GitHub…':''}</div>
   ${errors.length?`<div class="notice alert">${icon('warn')}<div>${errors.map(e=>esc(e.repo)+' — '+esc(e.message)).join('<br>')}</div></div>`:''}
   ${page==='overview'?overview():page==='repos'?repositories():activity()}
@@ -112,7 +114,8 @@ function render(){
 }
 function overview(){
   const items=list(), total=items.length, rc=reports.length
-  const hero=`<section class="hero">${horizon}<div class="hero-txt"><div class="hero-label">${icon('shield',20)}Open findings</div>
+  const grouped=items.some(i=>i.kind==="runtime"&&i.key.startsWith("summary"))
+  const hero=`<section class="hero">${horizon}<div class="hero-txt"><div class="hero-label">${icon('shield',20)}${grouped?"Finding groups":"Open findings"}</div>
     <div class="metric"><strong>${total}</strong><span>across ${rc} ${rc===1?'repository':'repositories'}</span></div>
     <div class="stats">${levels.map(l=>`<button class="stat ${l.toLowerCase()} ${filter.level===l?'chosen':''}" data-do="severity" data-val="${l}"><i></i><b>${count(items,l)}</b> ${l}</button>`).join('')}</div></div></section>`
   const next=items.find(i=>!checked.has(i.id)&&!i.stale)
@@ -122,6 +125,7 @@ function overview(){
     const other=items.filter(i=>i!==next&&!checked.has(i.id)&&!i.stale&&levels.indexOf(i.level)<2)
     brief+=other.length?` Then review ${other.length} other high-priority finding${other.length>1?'s':''}.`:' Check the evidence before acting.'
   }
+  if(grouped)brief=esc(items.find(i=>i.kind==="runtime"&&i.key.startsWith("summary")).evidence)
   if(gaps) brief+=` ${gaps} source checks are incomplete.`
   const agent=section(`<span class="magic">${icon('spark',21)}</span>Agent brief`,`<p>${brief}</p>
     <form id="quick" class="quick"><input name="q" placeholder="Ask about your findings…" maxlength="500" aria-label="Ask about your findings"><button type="submit" aria-label="Ask agent">${icon('message',19)}</button></form>`,btn('brief',generated?'View review':'Review all','','link small'),'brief')
@@ -129,7 +133,7 @@ function overview(){
     `<div id="filter-line"></div><div id="results"></div>`,
     `<div class="row find-actions"><label class="search">${icon('search',17)}<input id="query" aria-label="Search findings" placeholder="Search findings" maxlength="100" value="${esc(filter.q)}"></label>${btn('filter','Filter','filter','compact')}</div>`,'findings')
   const repository=section('Repositories',reports.map((r,j)=>repoRow(r,j)).join(''),btn('page','View all','','link','repos'),'repo-card')
-  const checks=section('Check coverage',`<div class="source-list">${Object.entries(sources).filter(([k])=>!['diagnostic','analysis','syntax'].includes(k)||reports.some(r=>r.checks[k])).map(([k,label])=>{
+  const checks=section('Check coverage',`<div class="source-list">${Object.entries(sources).filter(([k])=>!['diagnostic','analysis','syntax','runtime'].includes(k)||reports.some(r=>r.checks[k])).map(([k,label])=>{
     const good=reports.filter(r=>r.checks[k]?.state==='ok').length
     return `<button data-do="coverage" data-val="${k}"><span>${icon(good===reports.length?'check':'info',16)}${label}</span><span class="check-count ${good===reports.length?'ready':''}">${good} / ${reports.length}</span></button>`
     }).join('')}</div>`,btn('coverage','','info','icon','','About coverage'),'coverage')
@@ -157,7 +161,7 @@ function showRows(){
     `<div class="empty">${icon('search',25)}<h3>${passed?'All supplied role tests matched':list().length?'No matching findings':'No findings in the available data'}</h3>${list().length?btn('reset','Clear filters','','link'):btn('coverage','Review coverage','','link')}</div>`
 }
 function coverageRows(r,kind=''){
-  return Object.entries(sources).filter(([k])=>(!kind||kind===k)&&(!['diagnostic','analysis','syntax'].includes(k)||r.checks[k])).map(([k,title])=>{
+  return Object.entries(sources).filter(([k])=>(!kind||kind===k)&&(!['diagnostic','analysis','syntax','runtime'].includes(k)||r.checks[k])).map(([k,title])=>{
     const c=r.checks[k]||{state:'skip',note:'No data'}
     return `<div class="check-row"><div><strong>${title}</strong><small>${esc(c.note)}</small></div><span class="status ${c.state}">${({ok:'Checked',skip:'Skipped',error:'Unavailable',partial:'Partial'})[c.state]}</span></div>`
   }).join('')
@@ -214,7 +218,7 @@ function startDemo(){
 }
 function connect(value=''){
   modal('Connect GitHub',`<form id="connection" class="fields" autocomplete="off">
-    ${account.linkButton()}
+    ${btn('account',account.user?'Open workspace':'Sign in to save repositories','github','compact')}
     <p>Read your repositories directly from GitHub. Connecting replaces the current session, including any imported notes.</p>
     <label>GitHub username or repository<input type="text" id="target" maxlength="180" placeholder="username or owner/repo" value="${esc(value)}" autocapitalize="none" spellcheck="false"></label>
     <details><summary>Include security alerts or private repositories</summary>
@@ -321,7 +325,7 @@ function settings(){
   const local=['localhost','127.0.0.1'].includes(location.hostname)
   const poll=pollMinutes(names.length,api?.authenticated)
   modal('Settings',`<div class="fields">
-    <div class="notice">${icon('shield')}<span>${mode==='demo'?'You are viewing sample data.':mode==='file'?'You are viewing a local snapshot.':api.authenticated?'Connected with a session token.':'Connected in public mode.'} Reports, notes and review history live in this tab. Export results before reloading.</span></div>
+    <div class="notice">${icon('shield')}<span>${mode==='demo'?'You are viewing sample data.':mode==='file'?'You are viewing a local snapshot.':api.authenticated?'Connected to GitHub.':'Connected in public mode.'} Reports, notes and review history live in this tab. Export results before reloading.</span></div>
     <h3>Notifications</h3>
     <label class="option"><input id="watch" type="checkbox" ${watch?'checked':''} ${mode!=='live'?'disabled':''}>Check every ${poll} minutes while open</label>
     <label class="option"><input id="notify" type="checkbox" ${notify?'checked':''} ${mode!=='live'?'disabled':''}>Browser alerts for new findings</label>
@@ -376,11 +380,12 @@ function compareOne(form){
 }
 function importDialog(j=0,selected='report'){
   modal('Import data',`<form class="fields" id="importer">
-    <label>Data type<select id="type">${option('report','CodeInspector report',selected)}${option('test','Role test results',selected)}${option('diagnostic','ESLint, Jest, Vitest or SARIF',selected)}${option('notes','Project notes',selected)}</select></label>
+    <label>Data type<select id="type">${option('report','CodeInspector report',selected)}${option('test','Role test results',selected)}${option('diagnostic','Build logs, npm, tests, ESLint or SARIF',selected)}${option('notes','Project notes',selected)}</select></label>
     <p id="import-help"></p>
     <label id="test-target">Repository<select id="test-repo">${reports.map((r,k)=>option(k,r.repo,j)).join('')}</select></label>
     <label id="local-report" hidden>Local project name<input id="local-slug" value="local/my-project" placeholder="owner/project" maxlength="140"></label>
     <div id="sample">${btn('example','Download example JSON','download','link')}</div>
+    <label id="paste-row" hidden>Paste a build or runtime log<textarea id="paste-log" maxlength="2000000" placeholder="Paste the error lines here, or select a file below. Remove any secrets first."></textarea></label>
     <label>Local file<input type="file" id="upload" required></label>
     <small>Files are processed in this tab. Keep credentials and personal data out of uploads.</small>
     <small role="alert" id="failure"></small><div class="dialog-actions">${btn('close','Cancel')}<button type="submit" class="btn primary">Import</button></div>
@@ -389,20 +394,25 @@ function importDialog(j=0,selected='report'){
 }
 function setImport(){
   const t=$('type').value
+  $('paste-row').hidden=t!=='diagnostic'
+  $('upload').required=t!=='diagnostic'
   $('test-target').hidden=t!=='test'&&(t!=='diagnostic'||mode==='demo')
   $('local-report').hidden=t!=='diagnostic'||mode!=='demo'
   $('sample').hidden=t!=='test'
-  $('import-help').textContent=({diagnostic:'Import a test or lint report, or existing SARIF 2.1.0 results. A new report replaces the same source for the selected project. Demo mode opens it separately.',report:'Import a JSON export from the dashboard or CLI. This replaces your current workspace.',test:'Compare allow and deny decisions from your tests. This replaces earlier role results for the selected repository. The app never probes your service.',notes:'Add a Markdown or plain text file for local Q&A. Use up to 100 KB per file.'})[t]
-  $('upload').accept=t==='notes'?'.md,.txt':t==='diagnostic'?'.json,.sarif':'.json'
+  $('import-help').textContent=({diagnostic:'Paste a log or import .log, .txt, npm audit v2, test, lint or SARIF results. Only one report per type is kept.',report:'Import a JSON export from the dashboard or CLI. This replaces your current workspace.',test:'Compare allow and deny decisions from your tests. This replaces earlier role results for the selected repository. The app never probes your service.',notes:'Add a Markdown or plain text file for local Q&A. Use up to 100 KB per file.'})[t]
+  $('upload').accept=t==='notes'?'.md,.txt':t==='diagnostic'?'.json,.sarif,.txt,.log':'.json'
   $('upload').value=''
 }
 async function ingest(form){
   const type=$('type').value, f=$('upload').files[0],j=+$('test-repo').value
-  if(!f||f.size>(type==='notes'?100000:type==='report'?40000000:8000000)) throw new Error('Missing or oversized file.')
-  const content=await f.text()
+  const pasted=type==='diagnostic'?$('paste-log').value.trim():''
+  if(!pasted&&(!f||f.size>(type==='notes'?100000:type==='report'?40000000:8000000))) throw new Error('Missing or oversized file.')
+  const content=pasted||await f.text()
   if(!form.isConnected||busy)return
   let data
-  if(type!=='notes'){try {data=JSON.parse(content)}catch{throw new Error('This is not valid JSON.')}}
+  if(type==='diagnostic'&&(pasted||/\.(log|txt)$/i.test(f.name)))data={runtimeLog:content}
+  else if(type!=='notes'){try {data=JSON.parse(content)}catch{throw new Error('This is not valid JSON.')}}
+  if(!reports.length&&!['report','diagnostic'].includes(type))throw Error('Import a review or diagnostic first.')
   if(type==='report'){
     const parsed=importSnapshot(data)
     resetSession();mode='file';reports=parsed;last=Math.max(...parsed.map(r=>+new Date(r.at)))
@@ -414,7 +424,7 @@ async function ingest(form){
     if(local){resetSession();mode='file';reports=[r];last=Date.now()}
     else reports=reports.map((existing,k)=>k===j?r:existing)
     generated=null
-    const kind=data?.runs?'analysis':'diagnostic'
+    const kind=data?.runtimeLog!==undefined?'runtime':data?.runs?'analysis':'diagnostic'
     const d={kind,items:r.items.filter(i=>i.kind===kind),status:r.checks[kind]}
     personalDiagnostics[r.repo]=[...(personalDiagnostics[r.repo]||[]).filter(x=>x.kind!==kind),d]
     const delta=compare(prev?[prev]:[],[r])
@@ -430,7 +440,7 @@ async function ingest(form){
     notes.push(...extra)
     record('Project notes indexed',f.name+' · '+extra.length+' passages','book')
   }
-  close();render();toast('Imported '+clean(f.name,90))
+  close();render();toast('Imported '+clean(pasted?'log':f.name,90))
   if(type==='notes') ask()
 }
 async function generate(system,input){
@@ -487,6 +497,7 @@ function error(e){
   else toast(e.message)
 }
 document.addEventListener('submit',async e=>{
+  if(e.target.closest('#portal'))return
   e.preventDefault()
   const form=e.target
   try {
@@ -507,6 +518,7 @@ document.addEventListener('submit',async e=>{
   } catch(e){error(e)}
 })
 document.addEventListener('click',async e=>{
+  if(e.target.closest('#portal'))return
   const el=e.target.closest('[data-do]')
   if(!el)return
   e.preventDefault()
@@ -518,8 +530,8 @@ document.addEventListener('click',async e=>{
       case 'page':close();return showPage(v)
       case 'close':if($('running'))return stop();pending=null;return close()
       case 'stop':return stop()
-      case 'account':return await account.open()
-      case 'connect':pending=null;return api?.managed?account.open():connect()
+      case 'account':close();return portal.go(account.user?'workspace':'login')
+      case 'connect':pending=null;if(account.user){close();return portal.go('repos')}return connect()
       case 'run':return await checkNow()
       case 'brief':return await makeBrief()
       case 'more':rowLimit+=40;return showRows()
@@ -541,6 +553,7 @@ document.addEventListener('click',async e=>{
       case 'inbox':
         unread=0;renderHeader()
         return modal('Notifications',`<div class="events">${events(inbox)||'<p>No notifications in this session.</p>'}</div><div class="dialog-actions">${btn('settings','Notification settings','settings')}</div>`)
+      case 'logs':return importDialog(0,'diagnostic')
       case 'import':return importDialog()
       case 'importTest':return roleForm(j)
       case 'testFile':return importDialog(j,'test')
@@ -551,7 +564,7 @@ document.addEventListener('click',async e=>{
       case 'focus':{const i=list()[j];ask(i);return await send('How should I review '+i.title+'?')}
       case 'suggest':return await send(v)
       case 'clearChat':chat=[];return ask()
-      case 'disconnect':close();notify=false;return startDemo()
+      case 'disconnect':close();notify=false;resetSession();return portal.go(account.user?'workspace':'home')
     }
   }catch(e){error(e)}
 })
@@ -580,17 +593,24 @@ document.addEventListener('change',async e=>{
 })
 dlg.addEventListener('cancel',e=>{e.preventDefault();if($('running'))stop();else{pending=null;close()}})
 window.addEventListener('keydown',e=>{
-  if((e.metaKey||e.ctrlKey)&&e.key==='k'&&!busy&&!dlg.open){e.preventDefault();ask()}
+  if($('portal').hidden&&(e.metaKey||e.ctrlKey)&&e.key==='k'&&!busy&&!dlg.open){e.preventDefault();ask()}
 })
 setInterval(()=>{
   if($('date')) $('date').innerHTML=icon('clock',15)+(mode==='file'?'Report from ':'Last checked ')+esc(age(new Date(last).toISOString()).toLowerCase())
 },60000)
-const account=makeAccount({modal,close,toast,renderHeader,detectEngines,
-  clear:()=>{runController++;busy=false;stop();startDemo()},
-  run:async (client,repos,poll)=>checkNow({client,names:repos,poll,automatic:false})
-})
+function clearWorkspace(){
+  runController++;busy=false;pending=null;notify=false;close();resetSession()
+  mode='demo';reports=[];main.replaceChildren();engine='rnn';engineSelected=false
+}
+const account=makeAccount({toast,run:async(client,names)=>{
+  await detectEngines()
+  await checkNow({client,names,poll:false,automatic:false})
+}})
 setReviewAuth(account.headers)
-startDemo()
-void account.init().finally(detectEngines)
-const user=new URLSearchParams(location.hash.slice(1)).get('connect')
-if(user && /^[\w.\/-]{1,140}$/.test(user))connect(user)
+const portal=mount(account,{
+  clear:clearWorkspace,
+  demo:()=>{startDemo();void detectEngines()},
+  public:value=>{render();connect(value)},
+  importLogs:()=>{render();importDialog(0,'diagnostic')},
+  toast
+})

@@ -68,7 +68,7 @@ test('only explicitly public client configuration leaves the server',()=>{
   assert(!JSON.stringify(c).includes('server-only'))
   assert(!configuration({...env,RESEND_API_KEY:''}).email)
 })
-test('missing credentials, unverified email and other UIDs cannot read a linked account',async()=>{
+test('account access is isolated by UID and only mail requires a verified address',async()=>{
   const ctx=fixture(),api=service(env,ctx)
   await assert.rejects(api.account('me',{},{}),{status:401})
   const other={authorization:'Bearer other'}
@@ -76,7 +76,11 @@ test('missing credentials, unverified email and other UIDs cannot read a linked 
   assert.deepEqual(me.repos,[])
   await assert.rejects(api.account('review',other,{id:41}),{status:403})
   ctx.users.alice.emailVerified=false
-  await assert.rejects(api.account('me',auth,{}),{status:403})
+  assert.equal((await api.account('me',auth,{})).login,'alice')
+  await assert.rejects(api.account('save',auth,{ids:[41],mail:true}),{status:403})
+  await api.account('save',auth,{ids:[41],mail:false})
+  assert.equal((await api.account('review',auth,{id:41})).mail,'off')
+  assert.equal(ctx.sent.length,0)
 })
 test('cannot save unauthorized IDs, duplicate IDs or another email address',async()=>{
   const ctx=fixture(),api=service(env,ctx)
@@ -259,4 +263,23 @@ test('GitHub startup check distinguishes missing and malformed keys from rejecte
     assert.equal(url,'https://api.github.com/app')
     return Response.json({id:50,slug:env.GITHUB_APP_SLUG})
   }),'app-verified')
+})
+test('push requires opt-in, a selected repository and the default branch, and deduplicates delivery',async()=>{
+  const ctx=fixture(),api=service(env,ctx)
+  const event={repository:{id:41,full_name:repo.name,default_branch:'main'},ref:'refs/heads/main',after:'b'.repeat(40),installation:{id:31}}
+  await api.webhook('push',event)
+  assert(!ctx.docs.get(key).pending)
+  await api.account('save',auth,{ids:[41],auto:true,mail:false})
+  await api.webhook('push',{...event,ref:'refs/heads/dev'})
+  await api.webhook('push',{...event,repository:{...event.repository,id:42}})
+  assert.deepEqual(ctx.docs.get(key).pending,{})
+  await api.webhook('push',event)
+  await new Promise(resolve=>setImmediate(resolve))
+  const row=ctx.docs.get(key)
+  assert.equal(row.history[0].commit,event.after)
+  assert.deepEqual(row.pending,{})
+  await api.webhook('push',event)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(ctx.docs.get(key).history.length,1)
+  assert.equal(ctx.sent.length,0)
 })

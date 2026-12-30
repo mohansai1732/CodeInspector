@@ -8,7 +8,7 @@ import {instruction} from './web/agent.js'
 
 import {settings} from './lib/config.mjs'
 import {createAI,dispatchAI} from './lib/ai.mjs'
-const types={html:'text/html; charset=utf-8',svg:'image/svg+xml',css:'text/css',js:'text/javascript',ttf:'font/ttf'}
+const types={woff2:'font/woff2',txt:'text/plain',html:'text/html; charset=utf-8',svg:'image/svg+xml',css:'text/css',js:'text/javascript',ttf:'font/ttf'}
 export async function ollama(input,request=globalThis.fetch) {
   if(typeof input!=='string'||!input.length||input.length>6500) throw new Error('Invalid prompt')
   const result=await request('http://127.0.0.1:11434/api/chat',{
@@ -41,7 +41,7 @@ export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=n
       if(hostedOrigin&&req.url==='/api/review'&&req.method==='POST'){
         if(!accounts||!ai.status().gemini)return finish(403,JSON.stringify({message:'Hosted AI is disabled.'}),'application/json')
         try{await accounts.signed(req.headers)}
-        catch{return finish(401,JSON.stringify({message:'Sign in and verify your email.'}),'application/json')}
+        catch{return finish(401,JSON.stringify({message:'Sign in to continue.'}),'application/json')}
       }
 
       let raw=''
@@ -83,7 +83,7 @@ export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=n
     if(!['GET','HEAD'].includes(req.method))return finish(405)
     const path=req.url.split('?')[0]
     const file=path==='/'?'index.html':path.slice(1)
-    if(!/^(?:fonts\/)?[\w-]+\.(html|js|css|svg|ttf)$/.test(file))return finish(404)
+    if(!/^(?:fonts\/)?[\w-]+\.(html|js|css|svg|ttf|woff2|txt)$/.test(file))return finish(404)
     try{
       const raw=await readFile(new URL('./web/'+file,import.meta.url))
       return finish(200,req.method==='HEAD'?'':raw,types[file.split('.').pop()])

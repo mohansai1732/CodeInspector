@@ -2,10 +2,11 @@
 export const levels = ['Critical','High','Medium','Low']
 export const sources = {
   access:'Role tests', dependency:'Dependabot', code:'Code scanning',
-  secret:'Secret scanning', build:'GitHub Actions', ci:'Commit checks', branch:'Branch rules', bug:'Bug reports', diagnostic:'Test & lint reports', analysis:'SARIF reports',syntax:'Source syntax'
+  secret:'Secret scanning', build:'GitHub Actions', ci:'Commit checks', branch:'Branch rules', bug:'Bug reports', diagnostic:'Test & lint reports', analysis:'SARIF reports',syntax:'Source checks',runtime:'Build & runtime logs'
 }
 export const guides = {
-  syntax:{title:'Confirm the syntax error',text:'Open this file in the project editor and check syntax with your configured parser. Fix any confirmed error and rerun the check.',url:'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SyntaxError'},
+  runtime:{title:'Verify the recorded event',text:'Check the original log line and confirm the affected commit. Re-run the same build or test after the change.',url:'https://render.com/docs/logging'},
+  syntax:{title:'Verify the source finding',text:'Check the reported file and line. Confirm with the project compiler, configuration or a focused test.',url:'https://www.typescriptlang.org/docs/'},
   secret:{
     title:'Verify the credential alert',
     text:'Review the alert privately in GitHub. If a real credential was exposed, revoke or rotate it, review its recent use and move its replacement into a secret manager.',
@@ -143,7 +144,7 @@ export function importSnapshot(data){
     const r=report(raw.repo,raw.branch,raw.language,raw.at)
     for(const k of Object.keys(sources)) {
       const c=raw.checks[k]
-      if(['diagnostic','analysis','syntax'].includes(k)&&!c&&!raw.items.some(i=>i?.kind===k))continue
+      if(['diagnostic','analysis','syntax','runtime'].includes(k)&&!c&&!raw.items.some(i=>i?.kind===k))continue
       if(c && ['ok','partial','error','skip'].includes(c.state)) r.checks[k]=check(c.state,c.note)
       else r.checks[k]=check('skip','No evidence in this file.')
     }
@@ -160,6 +161,7 @@ export function importSnapshot(data){
 }
 
 export function guideFor(i) {
+  if(i.kind==='diagnostic'&&i.title.startsWith('npm ·'))return guides.dependency
   if(i.kind==='analysis')return guides.code
   if(i.kind==='diagnostic'&&i.title.startsWith('Lint '))return {...guides.diagnostic,url:'https://eslint.org/docs/latest/use/formatters/'}
   return i.kind==='build' && i.key==='coverage' ? {

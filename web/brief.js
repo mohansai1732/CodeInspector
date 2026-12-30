@@ -1,11 +1,12 @@
 import {guideFor} from './core.js'
 // Convert real findings to bounded categories on the device. Keep all free text local.
 const categoryByKind={
-  syntax:'compile_failure',analysis:'scanner_alert',secret:'credential_alert',code:'scanner_alert',dependency:'dependency_alert',
+  runtime:'workflow_failure',syntax:'compile_failure',analysis:'scanner_alert',secret:'credential_alert',code:'scanner_alert',dependency:'dependency_alert',
   branch:'unprotected_branch',build:'workflow_failure',ci:'failed_check',
   access:'permission_mismatch',bug:'bug_report',diagnostic:'test_or_lint_failure'
 }
 export function fingerprint(i){
+  if(i.kind==='runtime'&&i.key?.startsWith('summary')||i.kind==='diagnostic'&&i.key?.startsWith('npm-'))return 'dependency_alert'
   if(i.kind==='access')return i.level==='High'?'excess_permission':'unexpected_denial'
   if(i.kind==='dependency' && /first patched version/i.test(i.evidence))return 'dependency_patch_available'
   if(i.kind==='build'&&i.key==='coverage')return 'missing_workflow'

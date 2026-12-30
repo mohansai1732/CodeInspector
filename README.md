@@ -8,19 +8,35 @@ CodeInspector collects existing GitHub alerts and CI results, compares permissio
 
 ## Try it
 
-- **Demo** — Open the dashboard and choose **Review all**. Ask “What should I fix first?” and expand the sources. **Check coverage** shows what could be read.
-- **Public projects** — Choose **Connect GitHub** for a temporary review in the current tab. A GitHub username or repository URL is enough for public results.
-- **Personal workspace** — Once the [owner configuration](docs/SETUP.md) is complete, create an account, verify email, install the GitHub App and connect it. Select up to 12 personal repositories, choose optional syntax checks and critical email, then **Save & review**. A personal access token is unnecessary for this flow.
+- **Demo** — Choose **Try demo** on the landing page, then **Review all**. Ask “What should I fix first?” and expand the sources. **Check coverage** shows what could be read.
+- **Public projects** — Choose [Review a public repository](https://codeinspector-7za3.onrender.com/#public) for a temporary review in the current tab. A GitHub username or repository URL is enough for public results.
+- **Personal workspace** — Once the [owner configuration](docs/SETUP.md) is complete, sign up and choose **Add repository → Connect GitHub**. Grant access in GitHub and return to finish authorization. Select up to 12 personal repositories, enable **Check source files** and choose **Save & review**. For email notifications, enable **Critical email alerts** in **Profile** and verify your address there. A personal access token is unnecessary for this flow.
+
+## Test a deployment log
+
+Open [Review a log](https://codeinspector-7za3.onrender.com/#logs) without signing in, or choose **Add logs** on an existing review. Paste the following example, select **Import** and ask “How many npm vulnerabilities were reported?”
+
+```text
+16 vulnerabilities (2 moderate, 12 high, 2 critical)
+```
+
+This creates one group with a breakdown of all 16 reported results. The line alone gives no package names, versions or proof of runtime impact. Import an existing npm audit v2 JSON report for the package details it contains. Each project keeps one current log, one diagnostic report (npm, ESLint or test results) and one SARIF report. Remove secrets before importing. Raw logs stay in the browser.
+
+To inspect a local source folder and a recorded build together, run the following after installing dependencies. Import the JSON from **Import data → CodeInspector report** in the demo or another dashboard. The command reads files and never invokes the target project's scripts.
+
+```sh
+node scripts/inspect.mjs ./path/to/project --name owner/project --log ./build.log > review.private.json
+```
 
 ## What counts as critical
 
 An **open** GitHub issue with both `bug` and `critical` labels, or an open **Critical** Dependabot or code scanning alert, can trigger an opt-in email. CodeInspector checks live evidence again when it receives a signed event. Manual account reviews also check for missed alerts. Imported reports, demo findings and unauthenticated reviews cannot send email. The email omits project details and links back to the app. Free hosting can sleep, so delivery is best effort.
 
-The optional source check parses a bounded sample of JavaScript and JSON on the server without executing project code. The rest of the review depends on existing reports. A syntax pass, a missing workflow or an empty alert feed cannot establish that a project is secure or bug-free.
+Opt-in source checks parse JS, JSX, TS, TSX, JSON, Python, Java and C++ without executing the repository. JavaScript and TypeScript checks include Vite startup guards, duplicate JSX props, unreachable statements and selected type and arithmetic mistakes. The dashboard uses existing CI outcomes, runtime logs, tests and GitHub alerts for additional evidence. A syntax pass, a missing workflow or an empty alert feed cannot establish that a project is secure or bug-free.
 
 ## Run locally
 
-Install [Node.js 22 or newer](https://nodejs.org/). In a new checkout run the following commands. Skip the copy if you already have a private `.env`.
+Install [Node.js 22.16+ or 24](https://nodejs.org/). In a new checkout run the following commands. Skip the copy if you already have a private `.env`.
 
 ```sh
 npm ci
@@ -33,13 +49,13 @@ Open [the local dashboard](http://127.0.0.1:8787/). Windows PowerShell users can
 
 ## Technology
 
-Node.js serves the dashboard and APIs. Firebase Authentication verifies users and Firebase Admin stores account preferences and 25 recent review summaries in Firestore. GitHub App installation tokens authorize repository reads. Acorn and JSON.parse check syntax. Resend delivers mail over HTTPS. A local BM25 index retrieves notes, findings and review guidance for the answer engine.
+React and Vite provide the landing page, account flow and repository picker. The report dashboard uses JavaScript modules. Node.js serves the dashboard and APIs. Firebase Authentication verifies users and Firebase Admin stores account preferences and 25 recent review summaries in Firestore. GitHub App installation tokens authorize repository reads. Acorn, the TypeScript compiler API, JSON.parse and Lezer parse supported source files. Resend delivers mail over HTTPS. Local hybrid retrieval combines BM25 with cosine similarity over hand-defined topics to retrieve notes, findings and review guidance for the answer engine.
 
 ## AI and cost controls
 
 | Environment setting | How it works |
 | --- | --- |
-| `GOOGLE_API_KEY` | Enables local Gemini selection. Render also requires ENABLE_HOSTED_GEMINI=true and a verified sign-in. `GEMINI_API_KEY` is also recognized. |
+| `GOOGLE_API_KEY` | Enables local Gemini selection. Render also requires ENABLE_HOSTED_GEMINI=true and a signed-in account. `GEMINI_API_KEY` is also recognized. |
 | `GROK_API_KEY` | Optional local xAI Grok key. `XAI_API_KEY` is also recognized. A Groq key belongs to a different service. |
 | `ENABLE_GROK` | Defaults to `false`. Grok 4.3 requires `true`, a key and explicit engine selection or `--ai grok`. It may incur charges. There is no automatic Grok fallback or Grok watch mode. |
 | `GH_TOKEN` | Optional GitHub fine-grained read-only token used by the CLI. The browser has its own separate in-memory GitHub connection. |

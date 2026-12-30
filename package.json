@@ -1,6 +1,6 @@
 {
   "name": "codeinspector",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "description": "An Agentic AI and RAG-powered software analysis platform.",
@@ -17,10 +17,24 @@
     "build": "node scripts/build.mjs && node scripts/validate-artifact.mjs && node scripts/verify-worker.mjs",
     "check:gemini": "node scripts/check-gemini.mjs",
     "pretest": "node scripts/render-deps.mjs",
-    "verify": "npm test && npm run evaluate && npm run build"
+    "verify": "npm test && npm run evaluate && npm run build",
+    "inspect": "node scripts/inspect.mjs",
+    "prestart": "node scripts/frontend.mjs",
+    "posttest": "node scripts/frontend.mjs",
+    "prebuild": "node scripts/frontend.mjs",
+    "predev": "node scripts/frontend.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
+    "@lezer/cpp": "^1.1.6",
+    "@lezer/java": "^1.2.4",
+    "@lezer/python": "^1.1.22",
     "acorn": "8.15.0",
-    "firebase-admin": "14.7.0"
+    "firebase-admin": "14.7.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
   }
 }

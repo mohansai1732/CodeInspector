@@ -9,16 +9,20 @@
 <title>CodeInspector · GitHub review agent</title>
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./portal.css">
 <meta name="description" content="Review GitHub reports, test results and source syntax with CodeInspector.">
 <script type="module" src="./app.js"></script>
 </head>
 <body>
+<div id="portal"></div>
+<div id="dashboard" hidden>
 <header><div class="wrap bar">
-  <a href="#" class="logo" data-do="page" data-val="overview"><img alt="" src="./mark.svg">CodeInspector</a>
+  <a href="#home" class="logo"><img alt="" src="./mark.svg">CodeInspector</a>
   <nav id="nav" aria-label="Main"></nav>
   <div class="tools" id="tools"></div>
 </div></header>
 <main id="main" class="wrap"></main>
+</div>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
 <aside id="toast" role="status" aria-live="polite" hidden></aside>
 <noscript>JavaScript is required to read GitHub reports locally.</noscript>
