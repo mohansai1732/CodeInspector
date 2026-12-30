@@ -6,14 +6,36 @@ const action=(name,label,style='')=>`<button type="button" class="btn ${style}" 
 const setup='https://github.com/mohansai1732/CodeInspector/blob/main/docs/SETUP.md'
 const instructions=`<a class="link" href="${setup}" target="_blank" rel="noopener noreferrer">Open the setup guide ↗</a>`
 const help='<small id="account-message" role="status"></small>'
-const describe=e=>e?.code?.startsWith('auth/')?({
-  'auth/invalid-credential':'Check your email and password.',
-  'auth/weak-password':'Choose a stronger password.',
+const messages={
+  'auth/email-already-in-use':'This email is already registered. Sign in below or choose Forgot password?',
+  'auth/invalid-email':'Enter a valid email address.',
+  'auth/weak-password':'Choose a stronger password that meets the project’s password policy.',
+  'auth/password-does-not-meet-requirements':'Choose a stronger password that meets the project’s password policy.',
+  'auth/user-disabled':'This account is disabled. Contact the project owner.',
   'auth/popup-closed-by-user':'The sign-in window closed.',
-  'auth/unauthorized-domain':'Add this domain to Firebase Authentication.',
-  'auth/too-many-requests':'Too many attempts. Please try again later.',
-  'auth/operation-not-allowed':'Enable this sign-in method in Firebase.'
-}[e.code]||'Unable to sign in. Check your login or reset your password.'):e.message
+  'auth/popup-blocked':'Allow pop-ups for this site and retry.',
+  'auth/unauthorized-domain':'Add this site to Authorized domains in Firebase Authentication.',
+  'auth/too-many-requests':'Firebase temporarily limited attempts. Wait before retrying.',
+  'auth/network-request-failed':'Firebase could not be reached. Check your connection and retry.',
+  'auth/operation-not-allowed':'Enable the selected sign-in provider in Firebase Authentication. For email, enable Email/Password.',
+  'auth/admin-restricted-operation':'New accounts are restricted. The owner should check user sign-up permissions in Firebase Authentication.',
+  'auth/configuration-not-found':'Set up Authentication in the Firebase project and enable Email/Password. Check the Firebase web app settings on Render.',
+  'auth/invalid-api-key':'Check FIREBASE_API_KEY on Render against the Firebase web app configuration.',
+  'auth/app-not-authorized':'Check API key restrictions for this site and the Firebase Authentication API.',
+  'auth/quota-exceeded':'Firebase quota reached. Try again later.',
+  'auth/invalid-credential':'Check your email and password or use Forgot password?',
+  'auth/wrong-password':'Check your email and password or use Forgot password?',
+  'auth/user-not-found':'Check your email and password or use Forgot password?',
+  'auth/user-token-expired':'Sign out and sign in again to refresh your account.'
+}
+// Do not display Firebase response bodies, emails, keys or URLs in unexpected errors.
+export function describe(e){
+  const code=e?.code
+  if(typeof code!=='string'||!code.startsWith('auth/'))return e?.message||'Account request failed.'
+  if(!/^auth\/[a-z0-9.-]{1,65}$/.test(code))return 'Firebase rejected the request. Check Firebase Authentication settings.'
+  const hint=messages[code]||'Firebase rejected the request. Check the sign-in method and project settings.'
+  return hint+' ('+code+')'
+}
 export function makeAccount(ui){
   let config={},sdk,auth,ready,account,options=[],working=false,setupError=false
   const verified=()=>!!auth?.currentUser?.emailVerified
@@ -36,7 +58,8 @@ export function makeAccount(ui){
   }
   async function boot(){
     const response=await fetch('/api/config',{cache:'no-store',signal:AbortSignal.timeout(6000)})
-    if(response.ok)config=await response.json()
+    if(!response.ok){if(response.status===404)return;throw Error('Configuration unavailable.')}
+    config=await response.json()
     if(!config.firebase)return
     const [app,lib]=await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
@@ -57,13 +80,13 @@ export function makeAccount(ui){
       status(result==='connected'?'GitHub connected. Choose your projects.':result==='install'?'Install on your personal GitHub account first.':'Connection expired or declined. Try connecting again.')
     }
   }
-  function login(create=false){
+  function login(create=false,email=$('login-email')?.value.trim()||''){
     ui.modal(create?'Create an account':'Sign in',`<form class="fields" id="login-form">
       <p>Save your repository selection, review history and critical email preferences.</p>
       ${config.google?action('google','Continue with Google'):''}
       ${config.githubLogin?action('github','Continue with GitHub'):''}
-      <label>Email address<input type="email" required id="login-email" autocomplete="email"></label>
-      <label>Password<input type="password" id="login-password" minlength="6" required autocomplete="${create?'new-password':'current-password'}"></label>
+      <label>Email address<input type="email" required id="login-email" value="${esc(email)}" autocomplete="email"></label>
+      <label>Password<input type="password" id="login-password" ${create?'minlength="6"':''} required autocomplete="${create?'new-password':'current-password'}"></label>
       <button class="btn primary" type="submit">${create?'Create account':'Sign in'}</button>
       <div class="row wrap-row">${create?action('signin','Use an existing account','link'):action('signup','Create account','link')+action('reset','Forgot password?','link')}</div>
       ${help}</form>`)
@@ -72,9 +95,20 @@ export function makeAccount(ui){
       void guard(async()=>{
         const email=$('login-email').value.trim(),password=$('login-password').value
         const fn=create?sdk.createUserWithEmailAndPassword:sdk.signInWithEmailAndPassword
-        const {user}=await fn(auth,email,password)
+        const submit=e.target.querySelector('[type=submit]')
+        submit.disabled=true
+        status(create?'Creating account…':'Signing in…')
+        let result
+        try{result=await fn(auth,email,password)}
+        catch(error){
+          if(create&&error.code==='auth/email-already-in-use')login(false,email)
+          throw error
+        }finally{submit.disabled=false}
         await entered()
-        if(create){await sdk.sendEmailVerification(user);status('Verification email requested. Check your inbox.')}
+        if(create&&!result.user.emailVerified){
+          try{await sdk.sendEmailVerification(result.user);status('Verification email requested. Check your inbox.')}
+          catch(error){status('Account created. Verification email failed. '+describe(error))}
+        }
       })
     }
   }

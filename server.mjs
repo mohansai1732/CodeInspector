@@ -1,3 +1,4 @@
+import {authSetup} from './lib/cloud.mjs'
 import {service} from './lib/accounts.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -97,5 +98,9 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const origin=hostedOrigin||config.APP_URL||'http://127.0.0.1:'+port
   const accounts=service({...config,APP_URL:origin})
   const hostedAI=config.ENABLE_HOSTED_GEMINI==='true'&&accounts.config.firebase?{...config,ENABLE_GROK:'false'}:{}
+  if(hostedOrigin&&accounts.config.firebase){
+    // A failed diagnostic should never prevent startup. Only fixed, non-secret statuses reach logs.
+    void authSetup(config).then(status=>console.info('Firebase setup:',status)).catch(()=>console.warn('Firebase setup: unavailable'))
+  }
   createServer(localHandler(port,ollama,createAI(hostedOrigin?hostedAI:config),hostedOrigin,accounts)).listen(port,hostedOrigin?'0.0.0.0':'127.0.0.1',()=>console.log('CodeInspector is ready at '+origin))
 }
