@@ -126,7 +126,7 @@ function overview(){
     brief+=other.length?` Then review ${other.length} other high-priority finding${other.length>1?'s':''}.`:' Check the evidence before acting.'
   }
   if(grouped)brief=esc(items.find(i=>i.kind==="runtime"&&i.key.startsWith("summary")).evidence)
-  if(gaps) brief+=` ${gaps} source checks are incomplete.`
+  if(gaps&&mode!=='file') brief+=` ${gaps} source checks are incomplete.`
   const agent=section(`<span class="magic">${icon('spark',21)}</span>Agent brief`,`<p>${brief}</p>
     <form id="quick" class="quick"><input name="q" placeholder="Ask about your findings…" maxlength="500" aria-label="Ask about your findings"><button type="submit" aria-label="Ask agent">${icon('message',19)}</button></form>`,btn('brief',generated?'View review':'Review all','','link small'),'brief')
   const findings=section(`Findings <span class="total" id="result-count">${total}</span>`,
@@ -463,7 +463,7 @@ function ask(item=null){
   modal('Ask agent',`<div class="chat-meta"><span class="mode">${labels[mode]}</span><span>${notes.length} note passages</span>${btn('notes','Add notes','plus','link small')}</div>
     <div id="messages">${chat.length?chatHTML():`<div class="intro"><span class="magic">${icon('spark',24)}</span><h2>What needs a closer look?</h2><p>Ask about findings, role tests or project notes. Expand a source to see the evidence.</p></div>`}</div>
     ${scope?`<div class="notice">${esc(scope.title)}${btn('ask','','x','icon','','Remove focus')}</div>`:
-      `<div class="suggestions">${['What should I fix first?','Can guests break any rules?','What checks were skipped?'].map(q=>btn('suggest',q,'','chip',q)).join('')}</div>`}
+      `<div class="suggestions">${['What should I fix first?',list().some(i=>i.kind==='runtime'&&i.key.startsWith('summary'))?'How many vulnerabilities did npm report?':'Can guests break any rules?','What checks were skipped?'].map(q=>btn('suggest',q,'','chip',q)).join('')}</div>`}
     <form class="quick" id="chat"><input name="q" id="question" placeholder="Ask about your findings…" aria-label="Your question" maxlength="500" required><button type="submit" class="btn primary">Ask</button></form>
     <div class="row chat-bottom">${btn('settings',engineName(),'settings','link small')}${btn('clearChat','Clear chat','','link small')}</div>`,'chat')
   $('question').focus()

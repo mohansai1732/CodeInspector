@@ -19,7 +19,7 @@
 #portal .accent{display:inline-flex;color:var(--green);font-size:14px;gap:6px;font-weight:700}
 #portal .accent:hover,#portal .navlinks a:hover,.foot>a:hover{color:#078758;text-decoration:underline;text-underline-offset:4px}
 #portal .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.115em;color:var(--green);font-weight:800}
-.intro,.process{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3%;padding:76px 0 86px}
+.landingIntro,.process{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3%;padding:76px 0 86px}
 .pitch{position:relative;z-index:1}
 .pitch h1{font-size:clamp(46px,5.05vw,68px);letter-spacing:-.066em;line-height:1.09;margin:22px 0;white-space:nowrap;font-weight:770}
 .pitch h1 span{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em;color:#077552;font-style:italic;font-size:1.09em}
@@ -109,11 +109,11 @@
 .empty4 h2{justify-content:center}
 #portal .red{color:#a93c29}
 @media(max-width:960px){
-#portal .navlinks{display:none}.intro{grid-template-columns:1fr;gap:26px;padding:60px 0 82px}.pitch{text-align:center}.pitch>*{justify-content:center}.pitch h1{font-size:clamp(36px,8.3vw,68px)}.pitch p,.visual{margin:auto}.visual{width:min(100%,540px)}.trio{gap:4%}
+#portal .navlinks{display:none}.landingIntro{grid-template-columns:1fr;gap:26px;padding:60px 0 82px}.pitch{text-align:center}.pitch>*{justify-content:center}.pitch h1{font-size:clamp(36px,8.3vw,68px)}.pitch p,.visual{margin:auto}.visual{width:min(100%,540px)}.trio{gap:4%}
 }
 @media(max-width:680px){
 #portal .topbar>.wide{min-height:67px}#portal .brand{font-size:17px;gap:4px}.brand img{width:25px}#portal .topbar .flex{gap:5px}#portal .topbar :is(.btn4,.textBtn){font-size:12px;padding:10px 7px}#portal .topbar .btn4 svg{display:none}
-.intro{padding:42px 0 60px;gap:22px}.pitch h1{font-size:9.3vw;margin:18px 0}#portal .pitch>p{font-size:15px}#portal .eyebrow{font-size:10px}
+.landingIntro{padding:42px 0 60px;gap:22px}.pitch h1{font-size:9.3vw;margin:18px 0}#portal .pitch>p{font-size:15px}#portal .eyebrow{font-size:10px}
 #portal .ctas{gap:8px;margin:25px 0 15px}#portal .ctas .btn4{padding:13px 12px;font-size:13px;gap:6px}#portal .pitch small{font-size:10.5px;gap:4px}
 .visual{min-height:390px}.specimen{width:100%}.land{width:138%}.codepane{font-size:clamp(10px,3vw,13px)}.code b{width:34px;padding-right:10px}.filehead,.padtabs{padding-inline:14px}.tabs{gap:16px}.finding4{font-size:13px;min-height:113px}.float4{padding:9px 12px;bottom:-15px;font-size:12px}.float4 small{font-size:10px}
 .trio,.process{grid-template-columns:1fr;gap:28px;padding:40px 0}.process h2{font-size:34px}.box4{padding:20px}.workspace4{padding:28px 0}.workspace4 h1{font-size:25px}.workspace4 .project4 strong{min-width:0;max-width:100%}.authCard h1{font-size:25px}.authBack{padding:22px 0}

@@ -19,6 +19,7 @@ export function readLog(repo,raw){
   ]
   const lines=raw.split(/\r?\n/)
   function add(key,title,level,detail,i){
+    if(rows.size>=100&&!rows.has(key))return
     if(rows.has(key)){rows.get(key).count++;return}
     rows.set(key,{title,level,detail,i,count:1})
   }
@@ -29,7 +30,7 @@ export function readLog(repo,raw){
       const count=line.match(/\b([1-9]\d{0,8}) vulnerabilit(?:y|ies)\b/i)?.[1]
       const counts=[...line.matchAll(/\b([1-9]\d{0,8}) (critical|high|moderate|low|info)\b/gi)].map(m=>m[1]+' '+m[2].toLowerCase())
       const severity=counts.some(x=>x.endsWith('critical'))?'Critical':counts.some(x=>x.endsWith('high'))?'High':counts.some(x=>x.endsWith('moderate'))?'Medium':'Low'
-      if(count)add('summary'+severity,'Dependency summary · '+count+' reported'+(severity==='Critical'?' · '+counts.find(x=>x.endsWith('critical')):''),severity,
+      if(count)add('summary-'+count+'-'+counts.slice(0,5).join('-').replaceAll(' ','-'),'Dependency summary · '+count+' reported'+(severity==='Critical'?' · '+counts.find(x=>x.endsWith('critical')):''),severity,
         count+' reported in one summary. '+counts.join(', ')+'. This log does not identify packages. Import an existing npm audit JSON report for details.',i)
     }
   }

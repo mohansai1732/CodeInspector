@@ -1,5 +1,12 @@
-import {build} from 'vite'
+import {existsSync} from 'node:fs'
 import {writeFile,copyFile} from 'node:fs/promises'
+// Render already built these assets in posttest. Keep cold starts lightweight.
+if(process.env.RENDER==='true' && process.env.npm_lifecycle_event==='prestart' &&
+   ['web/portal.js','web/jakarta.woff2'].every(file=>existsSync(file))){
+  console.log('Reusing frontend build.')
+  process.exit(0)
+}
+const {build}=await import('vite')
 const [bundle]=await build({
   configFile:false,envFile:false,publicDir:false,
   define:{'process.env.NODE_ENV':'"production"'},

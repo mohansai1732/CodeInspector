@@ -1,6 +1,6 @@
-import React,{useState,useEffect,useRef} from 'react'
+import React,{useState,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowRight,ArrowLeft,ChevronRight,GitBranch,GitPullRequest,GitCommitHorizontal,Github,Check,CheckCircle2,TriangleAlert,CodeXml,Search,ShieldCheck,Mail,Bell,RefreshCw,ExternalLink,Plus,BookOpen,Eye,EyeOff,LogOut,History,FolderGit2,Settings2,Play,FileText,LoaderCircle,Layers,MessagesSquare,ChevronDown} from 'lucide-react'
+import {ArrowRight,ArrowLeft,ChevronRight,GitBranch,GitPullRequest,Github,Check,TriangleAlert,CodeXml,Search,ShieldCheck,Mail,Bell,RefreshCw,ExternalLink,Plus,Eye,EyeOff,LogOut,History,FolderGit2,Settings2,Play,FileText,Layers,MessagesSquare} from 'lucide-react'
 
 const docs='https://github.com/mohansai1732/CodeInspector/blob/main/docs/SETUP.md'
 const pages=['home','login','signup','reset','workspace','repos','profile','demo','public','logs','report']
@@ -39,7 +39,7 @@ function Preview(){
   </div>
 }
 function Home({user}){
-  return <div className="home"><section className="wide intro">
+  return <div className="home"><section className="wide landingIntro">
     <div className="pitch"><div className="eyebrow"><GitPullRequest/> GitHub repository reviews</div>
       <h1>Find bugs.<br/>Understand <span>why.</span></h1>
       <p>Bring source checks, build logs and GitHub alerts into one review. Ask your AI assistant what went wrong and see the evidence behind each answer.</p>
@@ -54,7 +54,7 @@ function Home({user}){
   ].map(([I,t,p])=><div key={t}><div className="picon"><I/></div><h3>{t}</h3><p>{p}</p></div>)}</div></section>
   <section id="how" className="wide process"><div><div className="eyebrow">How it works</div><h2>From a repository<br/>to a review.</h2><a href="#logs" className="accent">Already have a log? Review it locally <ArrowRight/></a></div>
   <div>{[['Connect GitHub','Select your personal account and choose which repositories CodeInspector can read.'],['Run your review','Choose your checks. Add a deployment log or an existing test report for runtime evidence.'],['Check the evidence','Open a finding, inspect its source and rerun your tests after making a change.']].map(([t,p],i)=><div className="step" key={t}><b>0{i+1}</b><div><h3>{t}</h3><p>{p}</p></div></div>)}</div></section>
-  <div className="wide across foot">{brand}<a href="#public">Review a public repository ↗</a></div></div>
+  <div className="wide across foot">{brand}<a href="#logs">Review a log ↗</a><a href="#public">Review a public repository ↗</a></div></div>
 }
 function Notice({text,error=false}){
   return text?<div role={error?'alert':'status'} className={'note4 '+(error?'err':'')}>{text}</div>:null
