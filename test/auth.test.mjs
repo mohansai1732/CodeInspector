@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {authSetup} from '../lib/cloud.mjs'
+import {authSetup,normalizeFirebase} from '../lib/cloud.mjs'
 import {describe} from '../web/account.js'
 import {readFileSync} from 'node:fs'
 
@@ -40,4 +40,19 @@ test('Firebase debugging files are allowed only under the pinned SDK path',()=>{
   assert.equal(src.length,1)
   assert.match(src[0],/^https:\/\/www\.gstatic\.com\/firebasejs\/\d+\.\d+\.\d+\/$/)
   assert(sdk.includes(src[0]+'firebase-auth.js'))
+})
+test('copying quoted Firebase values from a web snippet preserves exact identifiers',()=>{
+  const clean=normalizeFirebase({FIREBASE_PROJECT_ID:' "test-project", ',FIREBASE_AUTH_DOMAIN:"'test-project.firebaseapp.com',",
+    FIREBASE_API_KEY:'  "example-web" ',FIREBASE_SERVICE_ACCOUNT_FILE:' "/etc/secrets/firebase-admin.json" ',OTHER:' "raw" '})
+  assert.deepEqual(clean,{FIREBASE_PROJECT_ID:'test-project',FIREBASE_AUTH_DOMAIN:'test-project.firebaseapp.com',
+    FIREBASE_API_KEY:'example-web',FIREBASE_SERVICE_ACCOUNT_FILE:'/etc/secrets/firebase-admin.json',OTHER:' "raw" '})
+})
+test('admin file diagnostics distinguish location, contents, project and key errors privately',async()=>{
+  const probe=file=>authSetup({...env,FIREBASE_SERVICE_ACCOUNT_FILE:file})
+  assert.equal(await probe('/missing/nonexistent-credentials.json'),'admin-file-missing')
+  assert.equal(await probe('{broken'),'admin-json-invalid')
+  assert.equal(await probe('{}'),'admin-json-missing-fields')
+  const dummy={client_email:'not-an-email',project_id:'mismatch',private_key:'invalid'}
+  assert.equal(await probe(JSON.stringify(dummy)),'admin-project-mismatch')
+  assert.equal(await probe(JSON.stringify({...dummy,project_id:env.FIREBASE_PROJECT_ID})),'admin-credential-invalid')
 })

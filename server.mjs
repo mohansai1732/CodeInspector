@@ -1,4 +1,4 @@
-import {authSetup} from './lib/cloud.mjs'
+import {authSetup,normalizeFirebase} from './lib/cloud.mjs'
 import {service} from './lib/accounts.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -90,7 +90,7 @@ export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=n
   }
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  const config=settings()
+  const config=normalizeFirebase(settings())
   const flag=process.argv.indexOf('--port')
   const port=Number(flag>=0?process.argv[flag+1]:config.PORT||8787)
   if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Set PORT between 1024 and 65535')
