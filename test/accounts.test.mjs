@@ -4,7 +4,7 @@ import {createHmac,generateKeyPairSync} from 'node:crypto'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {configuration,accountKey} from '../lib/cloud.mjs'
-import {appClient} from '../lib/install.mjs'
+import {appClient,appSetup} from '../lib/install.mjs'
 import {notify,validHook} from '../lib/notify.mjs'
 import {service} from '../lib/accounts.mjs'
 import {syntaxResult,syntaxReview} from '../lib/syntax.mjs'
@@ -246,4 +246,17 @@ test('only the linked owner and installation can clear an account through an uni
   await uninstall(8)
   assert(!ctx.docs.has(key))
   assert(ctx.users.alice)
+})
+test('GitHub startup check distinguishes missing and malformed keys from rejected app identities',async()=>{
+  const missing=await appSetup({...env,GITHUB_PRIVATE_KEY_FILE:'/missing/private-file.pem'})
+  assert.match(missing,/key file unavailable/)
+  assert(!missing.includes('private-file.pem'))
+  assert.match(await appSetup(env),/Invalid GitHub App private key/)
+  const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048})
+  const config={...env,GITHUB_PRIVATE_KEY:privateKey.export({format:'pem',type:'pkcs8'})}
+  assert.equal(await appSetup(config,async()=>new Response(null,{status:401})),'app-id-or-key-rejected')
+  assert.equal(await appSetup(config,async url=>{
+    assert.equal(url,'https://api.github.com/app')
+    return Response.json({id:50,slug:env.GITHUB_APP_SLUG})
+  }),'app-verified')
 })

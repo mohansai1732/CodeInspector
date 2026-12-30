@@ -76,7 +76,8 @@ export function makeAccount(ui){
     const result=new URL(location.href).searchParams.get('github')
     if(result){
       history.replaceState(null,'',location.pathname)
-      try{await open()}catch(e){status(describe(e))}
+      try{await open()}catch(e){status(describe(e));return}
+      if(result==='connected'&&!$('project-list')?.querySelector('input'))return
       status(result==='connected'?'GitHub connected. Choose your projects.':result==='install'?'Install on your personal GitHub account first.':'Connection expired or declined. Try connecting again.')
     }
   }
@@ -158,11 +159,20 @@ export function makeAccount(ui){
     if(connected){
       const list=$('project-list')
       options=[]
-      const result=await api('repositories')
+      const buttons=list.closest('.workspace').querySelectorAll('[data-account="save"],[data-account="review"]')
+      buttons.forEach(button=>button.disabled=true)
+      let result
+      try{result=await api('repositories')}
+      catch(error){
+        if(!list.isConnected)return
+        list.innerHTML='<span role="alert">Could not load repositories. '+esc(describe(error))+'</span>'+action('retry','Retry')
+        return
+      }
       if(!list.isConnected)return
       options=result.repos
       list.innerHTML=options.map(r=>`<label class="option"><input type="checkbox" value="${r.id}" ${account.repos.some(x=>x.id===r.id)?'checked':''}>${esc(r.name)}</label>`).join('')||'No selected repositories. Check installation access.'
       list.dataset.loaded='true'
+      buttons.forEach(button=>button.disabled=false)
     }
   }
   async function guard(fn){
@@ -171,6 +181,7 @@ export function makeAccount(ui){
     try{await fn()}catch(e){status(describe(e))}finally{working=false}
   }
   async function handle(k){
+    if(k==='retry')return open()
     if(k==='signin'||k==='signup')return login(k==='signup')
     if(k==='google'||k==='github'){
       const provider=k==='google'?new sdk.GoogleAuthProvider():new sdk.GithubAuthProvider()
