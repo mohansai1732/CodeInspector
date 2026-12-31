@@ -6,7 +6,7 @@ import {makeAccount} from './account.js'
 import {cloudReview,localBrief,setReviewAuth} from './brief.js'
 import {parseResults,withDiagnostics,standaloneReport} from './diagnostics.js'
 import {github,review,pollMinutes} from './github.js'
-import {answer,chunks} from './agent.js'
+import {answer,chunks,recentContext} from './agent.js'
 import {demo} from './demo.js'
 import {esc,icon,btn,badge,age,terrain} from './ui.js'
 
@@ -344,7 +344,7 @@ function settings(){
       <small>${account.user?'Manage email alerts by clicking your email or avatar.':'Automatic checks require an open tab.'}</small>`:''}
     ${engines.gemini?`<h3>Summaries</h3>
       <label class="option"><input id="cloud" type="checkbox" ${remoteEngine()?'checked':''}>Use Gemini for guided reviews</label>
-      <small>Gemini receives categories, severity, counts and a task label. No code, questions or logs are sent to Gemini. Each uncached review can use two requests.</small>
+      <small>Gemini receives categories, severity, counts and a selected maintenance topic and task. No code, questions or logs are sent to Gemini. Each uncached review can use two requests.</small>
       ${mode==='live'?`<label class="option"><input id="auto-toggle" type="checkbox" ${autoBrief?'checked':''} ${remoteEngine()?'':'disabled'}>Summarize new findings automatically</label>`:''}`:''}
     <h3>Review data</h3>
     <div class="row wrap-row">${btn('notes','Add notes','book')}${btn('import','Import data','upload')}${btn('export','Export report','download')}</div>
@@ -458,7 +458,7 @@ async function send(q,full=false){
       msg.result.engine+=' · '+clean(e.message,140)
     }
   }else if(full)msg.result=localBrief(list())
-  else msg.result=await answer(question,reports,{notes,previous:chat.at(-2)?.result?.refs[0]?.item,focus:scope,neural:engine!=='search',remote:remoteEngine(),generate:['device','ollama'].includes(engine)?generate:null})
+  else msg.result=await answer(question,reports,{notes,...recentContext(chat.slice(0,-1)),focus:scope,neural:engine!=='search',remote:remoteEngine(),generate:['device','ollama'].includes(engine)?generate:null})
   if(area.isConnected){
     area.innerHTML=chatHTML()
     area.scrollTop=area.scrollHeight

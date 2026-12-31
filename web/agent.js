@@ -1,7 +1,8 @@
 import {rerank} from './retrieval.js'
 import {sources,guideFor,levels,allItems,clean} from './core.js'
 
-import {cloudReview} from './brief.js'
+import {maintenance} from './knowledge.js'
+import {cloudReview,requestReview} from './brief.js'
 const stop = new Set('a an about all am and any are at be can could do does for from get give have help how i in is it me my of on our please should show that the there this to us was we what when where which who whose why will with would you'.split(' '))
 function words(s){
   return (s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>!stop.has(w)).map(w=>w.length>=4?w.replace(/(?<![su])s$/,''):w)
@@ -224,11 +225,78 @@ function troubleshooting(result){
     refs:[doc(item),guide(item)],engine:'Local guidance'}
 }
 
+const topicFor=text=>Object.keys(maintenance).find(id=>maintenance[id][1].test(text))
+const topicOf=item=>item&&topicFor(item.title+' '+item.evidence)
+export function recentContext(messages){
+  for(const message of messages.slice(-8).reverse()){
+    const r=message.result
+    if(!r||r.mode==='social')continue
+    return {previous:r.refs[0]?.item,previousTopic:r.topic}
+  }
+  return {}
+}
+function social(q){
+  if(/^(?:hi+|hey+|hello+|good (?:morning|afternoon|evening)|help|what can you do)[!?. ]*$/i.test(q))
+    return 'Hi! I can explain a finding, suggest a fix or help you check it. Select a finding and ask “Why did this happen?” or ask about a topic like code injection.'
+  if(/^(?:thanks|thank you|ok|okay)[!. ]*$/i.test(q))return 'You’re welcome. Ask “How do I verify the fix?” for a follow-up.'
+}
+function goal(q){
+  if(/\b(?:verify|check the fix|test the fix|confirm|regression)\b/i.test(q))return 'verify'
+  if(/\b(?:resolve|fix|prevent|remedy|solution|solve|repair|correct|remediate)\b/i.test(q))return 'fix'
+  if(/\b(?:why|cause|caused|happen|occur)\b/i.test(q))return 'cause'
+  return 'explain'
+}
+async function discuss(id,intent,item,options){
+  const [title,,meaning,cause,fix,verify]=maintenance[id]
+  const ref={title:title+' · Maintenance guide',type:'guide',text:[meaning,cause,fix,verify].join(' ')}
+  const refs=item?[doc(item),ref]:[ref]
+  const lead=item?((item.stale?'Last known finding · ':'')+item.title+' — '+item.evidence+' [1]\n\n'):''
+  const steps=fix.split(/(?<=\.)\s+/).concat(verify).map((step,i)=>(i+1)+'. '+step).join('\n')
+  const local={
+    steps:'How to resolve it\n'+steps,
+    explain:meaning+'\n\n'+cause+'\n\n'+fix,
+    fix:meaning+'\n\nHow to resolve it\n'+fix+'\n\nHow to verify\n'+verify,
+    cause:cause+'\n\nWhat to check\n'+verify,
+    verify:verify
+  }
+  const fallback={topic:id,mode:item?'explain':'general',engine:'Local maintenance guide',refs,
+    text:lead+local[intent]+' ['+refs.length+']'}
+  if(options.remote!=='gemini'||item?.stale)return fallback
+  try{
+    const purpose=id+'_'+intent
+    const response=item?await cloudReview([item],purpose,'gemini',options.request):
+      await requestReview({provider:'gemini',purpose,groups:[]},options.request)
+    const citations=[...response.text.matchAll(/\[(\d+)\]/g)]
+    if(!citations.length||citations.some(m=>m[1]!=='1'))throw Error()
+    return {...fallback,engine:response.engine,text:lead+(item?'Additional guidance\n':'')+response.text}
+  }catch{return {...fallback,engine:'Local maintenance guide · Gemini unavailable'}}
+}
+
 export async function answer(q,reports,options={}){
   const {notes=[],previous}=options
   q=clean(q,500).replace(/\bhwo\b/gi,'how')
+  const greeting=social(q)
+  if(greeting)return {text:greeting,refs:[],engine:'CodeInspector',mode:'social'}
+  const named=topicFor(q)
+  const contextual=/\b(it|this|that|those|the fix|the issue|the bug|solution|steps|more|why|what next|verify|fix|resolve|cause|how so)\b/i.test(q)
+  const prior=options.focus||(contextual?previous:null)
+  const current=prior&&allItems(reports).find(i=>i.id===prior.id&&i.repo===prior.repo)
+  const id=named||topicOf(current)||(contextual&&!prior?options.previousTopic:null)
+  const wantsAdvice=/\b(what is|what does|explain|define|how|why|resolve|fix|remedy|solution|verify|cause|steps|more|what next|how so)\b/i.test(q)
+  if(id&&Object.hasOwn(maintenance,id)&&wantsAdvice&&!/\b(how many|count|total|which line|what line|line number|exact line)\b/i.test(q)){
+    const specified=reports.filter(r=>q.toLowerCase().includes(r.repo.toLowerCase()))
+    const candidates=allItems(specified.length?specified:reports).filter(i=>topicOf(i)===id)
+    const selected=current&&candidates.includes(current)?current:null
+    const match=selected||(named&&candidates.length===1&&/\b(the|my|our|this|resolve|fix|finding|alert)\b/i.test(q)?candidates[0]:null)
+    if(!match&&named&&candidates.length>1&&/\b(my|our|the|this|fix|resolve)\b/i.test(q)){
+      const shared=await discuss(id,goal(q),null,options)
+      return {...shared,text:shared.text+'\n\nThere are '+candidates.length+' matching findings. Select one and choose Ask agent for its location.'}
+    }
+    const intent=goal(q)==='fix'&&!named&&(previous||options.previousTopic)?'steps':goal(q)
+    if(match||options.remote==='gemini'||!generalHelp(q))return discuss(id,intent,match,options)
+  }
   const general=generalHelp(q)
-  if(general)return general
+  if(general)return {...general,topic:named}
   const followUp=/^(?:how (?:(?:do|can|should) (?:i|we)|to) (?:fix|resolve|solve) (?:it|this|that|the (?:bug|issue|error)|this (?:bug|issue|error))|why (?:is|did|does|has|was) (?:it|this|that|the bug|this bug)(?: (?:happen|occur|happening|occurring|failed|fail|failing|happened))?|what (?:caused (?:it|this|that)|is the (?:root )?cause)|tell me more|what about (?:it|that)|explain (?:it|that|this))\s*[?.!]*$/i.test(q.trim())
   const focus=options.focus||(followUp?previous:null)
   const needsHelp=followUp||/\b(?:how (?:to|do i|can i|should i|should we|can we) (?:resolve|fix|solve)|why (?:did|does)|what caused|root cause|how should i review)\b/i.test(q)
