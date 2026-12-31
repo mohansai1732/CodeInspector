@@ -1,5 +1,8 @@
 import {RunnableLambda} from '@langchain/core/runnables'
 
-export function runChain(search,compose){
-  return RunnableLambda.from(search).pipe(RunnableLambda.from(compose)).invoke('question')
+export function runChain(search,compose,verify=value=>value){
+  return RunnableLambda.from(search).withConfig({runName:'RetrieveEvidence'})
+    .pipe(RunnableLambda.from(compose).withConfig({runName:'ComposeAnswer'}))
+    .pipe(RunnableLambda.from(verify).withConfig({runName:'CheckReferences'}))
+    .invoke('question')
 }
