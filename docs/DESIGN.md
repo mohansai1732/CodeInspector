@@ -164,3 +164,32 @@ The browser loads the runtime on demand and can use the same stages directly
 if the asset is unavailable. Only routing markers pass between runnables.
 No model API key, external vector store or LangSmith account is required.
 Online summaries require explicit opt-in. The migration adds no new detection rules.
+
+## Guided reviews on the Node service
+
+The browser uses LangChain Core to retrieve, compose, and check references.
+BM25 and topic similarity provide candidates. A local 16-dimensional encoder
+reranks with cosine similarity, title overlap and a stale-result penalty.
+Its training phrases cover nine maintenance topics. Run
+`python3 model/train_topics.py` with NumPy to regenerate the bundled weights.
+This small encoder cannot interpret arbitrary code. Vectors are cached by
+object identity in memory. Follow-ups resolve the last item against the current
+reports. The application reports missing diffs and missing line evidence explicitly.
+
+With online reviews enabled, the Node service validates up to ten category,
+severity and count groups plus a fixed task label. It does not forward source,
+logs, user text, paths or identifiers. Gemini Flash-Lite plans up to two
+read-only tools. LangGraph checks the selection, runs the chosen tools over the
+provided groups and sends their bounded results to the configured answer model.
+No tool accepts a URL, command, file path, or model-supplied argument.
+A second request composes an answer. Reference checks verify numbering and
+association with retrieved items, not factual accuracy. Invalid plans, quota
+errors and timeouts fall back to local results in the dashboard. Identical
+aggregate requests share a ten-minute cache. Limits reset on restart.
+CLI and static worker summaries retain their one-request path.
+
+On Render set GOOGLE_API_KEY and ENABLE_HOSTED_GEMINI=true. Use a Gemini
+project with billing disabled. Sign in, open a project, then enable
+**Settings → Use Gemini for guided reviews**. This choice is session-local.
+The status flag indicates configuration only. Verify provider access with a
+sample review before relying on it. No Ollama installation is required.

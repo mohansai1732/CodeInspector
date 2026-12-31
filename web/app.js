@@ -343,8 +343,8 @@ function settings(){
       <label class="option"><input id="notify" type="checkbox" ${notify?'checked':''}>Browser alerts for new findings</label>
       <small>${account.user?'Manage email alerts by clicking your email or avatar.':'Automatic checks require an open tab.'}</small>`:''}
     ${engines.gemini?`<h3>Summaries</h3>
-      <label class="option"><input id="cloud" type="checkbox" ${remoteEngine()?'checked':''}>Allow online summaries</label>
-      <small>Only finding categories, severity, counts and the task are shared. Your source code and notes stay private.</small>
+      <label class="option"><input id="cloud" type="checkbox" ${remoteEngine()?'checked':''}>Use Gemini for guided reviews</label>
+      <small>Gemini receives categories, severity, counts and a task label. No code, questions or logs are sent to Gemini. Each uncached review can use two requests.</small>
       ${mode==='live'?`<label class="option"><input id="auto-toggle" type="checkbox" ${autoBrief?'checked':''} ${remoteEngine()?'':'disabled'}>Summarize new findings automatically</label>`:''}`:''}
     <h3>Review data</h3>
     <div class="row wrap-row">${btn('notes','Add notes','book')}${btn('import','Import data','upload')}${btn('export','Export report','download')}</div>
@@ -458,7 +458,7 @@ async function send(q,full=false){
       msg.result.engine+=' · '+clean(e.message,140)
     }
   }else if(full)msg.result=localBrief(list())
-  else msg.result=await answer(question,reports,{notes,focus:scope,neural:engine!=='search',remote:remoteEngine(),generate:['device','ollama'].includes(engine)?generate:null})
+  else msg.result=await answer(question,reports,{notes,previous:chat.at(-2)?.result?.refs[0]?.item,focus:scope,neural:engine!=='search',remote:remoteEngine(),generate:['device','ollama'].includes(engine)?generate:null})
   if(area.isConnected){
     area.innerHTML=chatHTML()
     area.scrollTop=area.scrollHeight
@@ -592,7 +592,7 @@ function clearWorkspace(){
   mode='demo';reports=[];main.replaceChildren();$('toast').hidden=true;engine='rnn'
 }
 const account=makeAccount({toast,run:async(client,names)=>{
-  if(!client.cached)void detectEngines()
+  void detectEngines()
   await checkNow({client,names,poll:false,automatic:false})
 }})
 setReviewAuth(account.headers)

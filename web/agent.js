@@ -1,3 +1,4 @@
+import {rerank} from './retrieval.js'
 import {sources,guideFor,levels,allItems,clean} from './core.js'
 
 import {cloudReview} from './brief.js'
@@ -79,13 +80,13 @@ function vector(text){
 }
 export function hybrid(q,docs){
   const hits=bm25(q,docs),v=vector(q)
-  if(!v.some(Boolean))return hits
+  if(!v.some(Boolean))return rerank(q,docs,hits)
   const score=new Map(hits.map((d,j)=>[d,1/(j+2)]))
   for(const d of docs){
     const similarity=vector(d.text).reduce((sum,x,i)=>sum+x*v[i],0)
     if(similarity>=0.45)score.set(d,(score.get(d)||0)+0.42*similarity)
   }
-  return [...score.keys()].sort((a,b)=>score.get(b)-score.get(a))
+  return rerank(q,docs,[...score.keys()].sort((a,b)=>score.get(b)-score.get(a)))
 }
 export function chunks(name,raw){
   if(!raw.trim()||raw.length>100000) throw new Error('Use a non-empty text or Markdown file under 100,000 characters.')
@@ -104,14 +105,19 @@ function doc(i) {
 function guide(i){return {...guideFor(i),type:'guide'}}
 export function retrieve(q,reports,notes=[],focus=null) {
   const lower=q.toLowerCase()
-  const mentioned=reports.filter(r=>lower.includes(r.repo.split('/')[1].toLowerCase()))
+  const names=lower.split(/[^a-z0-9_.\/-]+/).map(t=>t.replace(/\.+$/,''))
+  const named=reports.filter(r=>names.includes(r.repo.toLowerCase()))
+  const mentioned=named.length?named:reports.filter(r=>names.includes(r.repo.split('/')[1].toLowerCase()))
   const scoped=mentioned.length?mentioned:reports
   const level=levels.find(l=>new RegExp('\\b'+l+'\\b','i').test(q))
   const intent=intentOf(q)
   const items=allItems(scoped).filter(i=>!level||level===i.level)
   const gaps=scoped.flatMap(r=>Object.entries(r.checks).filter(([,s])=>s.state!=='ok').map(([k,s])=>({type:'gap',title:r.repo.split('/')[1]+' · '+sources[k],text:s.note,kind:k})))
   const result=(text,refs=[],mode=intent)=>({text,refs,mode,total:items.length,gaps:gaps.length})
-  if(focus && allItems(reports).some(i=>i.id===focus.id)){
+  if(/\b(diff|compare|changed|changes)\b.*\bcommits?\b|\bcommits?\b.*\b(diff|comparison)\b/i.test(q))
+    return result('This review has no commit diff. A check result cannot establish what changed between revisions.',[],'unknown')
+  if(focus)focus=allItems(scoped).find(i=>i.id===focus.id&&i.repo===focus.repo)
+  if(focus){
     return result(`${focus.title}. ${focus.evidence} [1]\n\n${guideFor(focus).text} [2]`,[doc(focus),guide(focus)],'explain')
   }
   const summaries=allItems(scoped).filter(i=>!i.stale&&i.kind==='runtime'&&i.key.startsWith('summary'))
@@ -186,11 +192,18 @@ export function prompt(q,refs){
   return JSON.stringify({question:clean(q,500),evidence:refs.map((r,i)=>({source:i+1,title:r.title,excerpt:clean(r.text,950)}))})
 }
 export async function answer(q,reports,options={}){
-  const {notes=[],focus=null}=options
+  const {notes=[],previous}=options
+  const followUp=/^(?:how (?:do i|can i|to) (?:fix|resolve) (?:it|this|that)|why is (?:it|that)|tell me more|what about (?:it|that)|explain (?:it|that|this))\s*[?.!]*$/i.test(q.trim())
+  const focus=options.focus||(followUp?previous:null)
   // Keep user evidence in the invocation closure. Only stage markers enter callbacks.
   let evidence, output
   const search=()=>{
     evidence=retrieve(clean(q,500),reports,notes,focus)
+    if(/\b(?:which|what|exact|specific) (?:source |file |code )?line\b|\bline number\b/i.test(q)&&
+      !/\bline\s+\d+|\.\w+:\d+\b/i.test(evidence.refs[0]?.item?.evidence||'')){
+      evidence={...evidence,text:'The available evidence does not identify an exact line. Add a compiler diagnostic or a log with a file and line number.'+(evidence.refs[0]?.item?' Related finding [1].':'')}
+      return 'evidence'
+    }
     return ['runtime','syntax'].includes(evidence.refs[0]?.item?.kind)||evidence.refs[0]?.item?.key?.startsWith('npm-') ? 'evidence' : 'explain'
   }
   const compose=async route=>{
@@ -200,8 +213,18 @@ export async function answer(q,reports,options={}){
   const runtime=typeof window==='undefined'
     ? await import('../frontend/chain-runtime.js')
     : await import('./chain-runtime.js').catch(()=>null)
-  if(runtime)await runtime.runChain(search,compose)
-  else await compose(search())
+  const verify=()=>{
+    const changed=output.text!==evidence.text
+    const references=[...output.text.matchAll(/\[(\d+)\]/g)].map(m=>Number(m[1]))
+    const supported=new Set(evidence.refs.map(r=>r.item).filter(Boolean))
+    if(changed&&(!references.includes(1)||references.some(n=>n<1||n>output.refs.length)||
+       output.refs.some(r=>r.item&&!supported.has(r.item)))){
+      output={...evidence,engine:'Local evidence · answer references unavailable'}
+    }
+    return 'checked'
+  }
+  if(runtime)await runtime.runChain(search,compose,verify)
+  else {await compose(search());verify()}
   return output
 }
 
