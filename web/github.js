@@ -134,7 +134,7 @@ export function github(token='',request=globalThis.fetch) {
     if(!repos.length)throw Error('No matching project in the latest 300 accessible repositories. Try owner/repository.')
     return repos
   }
-  async function scan(name,onStep=()=>{}) {
+  async function prepareScan(name,onStep=()=>{}) {
     if(!validRepo(name))throw Error('Use owner/repository.')
     const root='/repos/'+name
     onStep(name,'Repository')
@@ -155,21 +155,36 @@ export function github(token='',request=globalThis.fetch) {
         r.checks[kind]={...check('error',err.message),reason:err.reason==='access'?'access':'retry'}
       }
     }
-    await read('branch','/branches/'+branch,branchResult)
-    await read('build','/actions/runs?branch='+branch+'&per_page='+pageSize,buildResult)
-    await read('ci','/commits/'+branch+'/check-runs?filter=latest&per_page=100',ciResult)
-    if(meta.has_issues!==false)await read('bug','/issues?labels=bug&state=open&per_page=100',bugResult)
-    else r.checks.bug={...check('skip','Issues are disabled for this repository.'),reason:'disabled'}
-    if(token){
-      await read('dependency','/dependabot/alerts?state=open&per_page=100',dependencyResult)
-      await read('code','/code-scanning/alerts?state=open&per_page=100',codeResult)
-      await read('secret','/secret-scanning/alerts?state=open&hide_secret=true&per_page=100',secretResult)
-    }else for(const k of ['dependency','code','secret'])r.checks[k]=check('skip','Requires an authorized read-only GitHub connection.')
-    if(meta.secretScanningOff)r.checks.secret.reason='disabled'
-    r.items.sort(rank)
-    return r
+    return {
+      report:r,
+      async delivery(){
+        await read('branch','/branches/'+branch,branchResult)
+        await read('build','/actions/runs?branch='+branch+'&per_page='+pageSize,buildResult)
+        await read('ci','/commits/'+branch+'/check-runs?filter=latest&per_page=100',ciResult)
+      },
+      async issues(){
+        if(meta.has_issues!==false)await read('bug','/issues?labels=bug&state=open&per_page=100',bugResult)
+        else r.checks.bug={...check('skip','Issues are disabled for this repository.'),reason:'disabled'}
+      },
+      async alerts(){
+        if(token){
+          await read('dependency','/dependabot/alerts?state=open&per_page=100',dependencyResult)
+          await read('code','/code-scanning/alerts?state=open&per_page=100',codeResult)
+          await read('secret','/secret-scanning/alerts?state=open&hide_secret=true&per_page=100',secretResult)
+        }else for(const k of ['dependency','code','secret'])r.checks[k]=check('skip','Requires an authorized read-only GitHub connection.')
+        if(meta.secretScanningOff)r.checks.secret.reason='disabled'
+      },
+      finish(){r.items.sort(rank);return r}
+    }
   }
-  return {list,scan,authenticated:!!token}
+  async function scan(name,onStep){
+    const plan=await prepareScan(name,onStep)
+    await plan.delivery()
+    await plan.issues()
+    await plan.alerts()
+    return plan.finish()
+  }
+  return {list,scan,prepareScan,authenticated:!!token}
 }
 export function secretResult(name,data){
   const items=requireList(data).filter(a=>a.state==='open').map(a=>finding(name,'secret',String(a.number),'High',

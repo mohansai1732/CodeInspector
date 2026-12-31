@@ -14,7 +14,7 @@
     "evaluate": "node test/eval.mjs",
     "dev": "node scripts/build.mjs && node scripts/preview.mjs",
     "doctor": "node scripts/doctor.mjs",
-    "build": "node scripts/build.mjs && node scripts/validate-artifact.mjs && node scripts/verify-worker.mjs",
+    "build": "node scripts/build.mjs && node scripts/validate-artifact.mjs && node scripts/verify-worker.mjs && node --experimental-vm-modules scripts/check-chain.mjs",
     "check:gemini": "node scripts/check-gemini.mjs",
     "pretest": "node scripts/render-deps.mjs",
     "verify": "npm test && npm run evaluate && npm run build",
@@ -26,6 +26,8 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
+    "@langchain/core": "1.5.7",
+    "@langchain/langgraph": "1.8.2",
     "@lezer/cpp": "^1.1.6",
     "@lezer/java": "^1.2.4",
     "@lezer/python": "^1.1.22",

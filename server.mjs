@@ -1,3 +1,4 @@
+import {evidenceAgent} from './lib/evidence-agent.mjs'
 import {appSetup} from './lib/install.mjs'
 import {authSetup,normalizeFirebase} from './lib/cloud.mjs'
 import {service} from './lib/accounts.mjs'
@@ -124,5 +125,5 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
     // A failed diagnostic should never prevent startup. Only fixed, non-secret statuses reach logs.
     void authSetup(config).then(status=>console.info('Firebase setup:',status)).catch(()=>console.warn('Firebase setup: unavailable'))
   }
-  createServer(localHandler(port,ollama,createAI(hostedOrigin?hostedAI:config),hostedOrigin,accounts)).listen(port,hostedOrigin?'0.0.0.0':'127.0.0.1',()=>console.log('CodeInspector is ready at '+origin))
+  createServer(localHandler(port,ollama,createAI(hostedOrigin?hostedAI:config,fetch,Date.now,evidenceAgent),hostedOrigin,accounts)).listen(port,hostedOrigin?'0.0.0.0':'127.0.0.1',()=>console.log('CodeInspector is ready at '+origin))
 }

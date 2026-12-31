@@ -148,3 +148,48 @@ GitHub can delay scheduled runs or disable them on inactive public repositories.
 - [Workflow runs](https://docs.github.com/en/rest/actions/workflow-runs), [branch metadata](https://docs.github.com/en/rest/branches/branches), [Dependabot alerts](https://docs.github.com/en/rest/dependabot/alerts) and [code scanning alerts](https://docs.github.com/en/rest/code-scanning/code-scanning) define the data contracts.
 - [RAG stages](https://www.elastic.co/what-is/retrieval-augmented-generation), [Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api), [Ollama chat API](https://docs.ollama.com/api/chat) and [Qwen model sizes](https://ollama.com/library/qwen2.5) informed retrieval and local inference choices.
 - [Browser notifications](https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API), [Actions notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs), [scheduling](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) and [runner billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) describe operational limits.
+
+## Review orchestration and local answers
+
+Signed-in repository reviews use LangGraph in lib/review-graph.mjs. Each run prepares
+metadata, collects delivery checks, issues and existing GitHub alerts, then branches
+to static parsing only when both the account and service enable it. Public reviews
+reuse the same GitHub steps directly. The graph has no persistent checkpoint.
+History and notifications still run after successful finalization.
+
+In web/agent.js, LangChain Core sequences local retrieval and answer composition.
+The first stage selects direct evidence for syntax, runtime and npm diagnostics.
+Other questions use the existing grounded answer engine and citation checks.
+The browser loads the runtime on demand and can use the same stages directly
+if the asset is unavailable. Only routing markers pass between runnables.
+No model API key, external vector store or LangSmith account is required.
+Online summaries require explicit opt-in. The migration adds no new detection rules.
+
+## Guided reviews on the Node service
+
+The browser uses LangChain Core to retrieve, compose, and check references.
+BM25 and topic similarity provide candidates. A local 16-dimensional encoder
+reranks with cosine similarity, title overlap and a stale-result penalty.
+Its training phrases cover nine maintenance topics. Run
+`python3 model/train_topics.py` with NumPy to regenerate the bundled weights.
+This small encoder cannot interpret arbitrary code. Vectors are cached by
+object identity in memory. Follow-ups resolve the last item against the current
+reports. The application reports missing diffs and missing line evidence explicitly.
+
+With online reviews enabled, the Node service validates up to ten category,
+severity and count groups plus a fixed task label. It does not forward source,
+logs, user text, paths or identifiers. Gemini Flash-Lite plans up to two
+read-only tools. LangGraph checks the selection, runs the chosen tools over the
+provided groups and sends their bounded results to the configured answer model.
+No tool accepts a URL, command, file path, or model-supplied argument.
+A second request composes an answer. Reference checks verify numbering and
+association with retrieved items, not factual accuracy. Invalid plans, quota
+errors and timeouts fall back to local results in the dashboard. Identical
+aggregate requests share a ten-minute cache. Limits reset on restart.
+CLI and static worker summaries retain their one-request path.
+
+On Render set GOOGLE_API_KEY and ENABLE_HOSTED_GEMINI=true. Use a Gemini
+project with billing disabled. Sign in, open a project, then enable
+**Settings → Use Gemini for guided reviews**. This choice is session-local.
+The status flag indicates configuration only. Verify provider access with a
+sample review before relying on it. No Ollama installation is required.
