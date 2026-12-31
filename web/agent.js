@@ -1,6 +1,5 @@
 import {sources,guideFor,levels,allItems,clean} from './core.js'
 
-import {grounded} from './generator.js'
 import {cloudReview} from './brief.js'
 const stop = new Set('a an about all am and any are at be can could do does for from get give have help how i in is it me my of on our please should show that the there this to us was we what when where which who whose why will with would you'.split(' '))
 function words(s){
@@ -190,7 +189,7 @@ export async function answer(q,reports,{notes=[],focus=null,generate,neural=true
   const result=retrieve(clean(q,500),reports,notes,focus)
   if(['runtime','syntax'].includes(result.refs[0]?.item?.kind)||result.refs[0]?.item?.key?.startsWith('npm-'))return {...result,engine:'Local evidence'}
   let fallback={...result,engine:'Local search'}
-  if(neural){try {fallback=grounded(result)} catch { /* keep evidence-only fallback */ }}
+  if(neural){try {const {grounded}=await import('./generator.js');fallback=grounded(result)} catch { /* keep evidence-only fallback */ }}
   if(remote && result.refs[0]?.item && !result.refs[0].item.stale){
     try {
       const cloud=await cloudReview(result.refs.filter(x=>x.item).map(x=>x.item),result.mode,remote,request)

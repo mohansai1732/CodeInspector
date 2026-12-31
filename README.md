@@ -13,6 +13,12 @@ CodeInspector collects existing GitHub alerts and CI results, parses supported s
 - **Personal dashboard** — After [owner configuration](docs/SETUP.md), sign in and click **Add repository**. The picker opens over the dashboard. For the first connection, click **Choose repositories on GitHub**, grant access and return to **Continue after installation**. Select up to 12 repositories. Configure source checks and push reviews for the selection. **Save selection** updates the list. **Save & review** also displays findings below it. Find past summaries in **Review history** and click your email or avatar to enable critical email alerts. Only alerts require a verified email.
 - **More repositories** — In **Add repository**, choose **Add from GitHub** to grant access. Keep existing selections, select additional projects and click **Save** on GitHub. Return to the picker and check the new projects you want to monitor. For a temporary check without changing access, choose **Review a public repository once**.
 
+## Open an existing review
+
+Choose **Review** on the dashboard to see one project. **Back to dashboard** restores the list. Reopening a project in this tab reuses the last scan for up to 30 minutes. **Review all** reuses available scans and checks the other projects. **Run again** and **Save & review** request fresh checks. Closing or reloading the tab clears detailed reports. Historical counts are summaries and cannot restore old findings.
+
+Click your email or avatar for **Change password** and **Change email**. Confirm the new address using the link in its inbox, sign in again and enable alerts for that address if needed. Use **Forgot password?** on the sign-in screen to request a reset link.
+
 ## Test a deployment log
 
 Open [Review a log](https://codeinspector-7za3.onrender.com/#logs) without signing in, or choose **Add logs** on an existing review. Paste the following example, select **Import** and ask “How many npm vulnerabilities were reported?”
@@ -58,7 +64,7 @@ React and Vite provide the dashboard, sign-in form and repository dialog. The re
 | --- | --- |
 | `GOOGLE_API_KEY` | Enables local Gemini selection. Render also requires ENABLE_HOSTED_GEMINI=true and a signed-in account. `GEMINI_API_KEY` is also recognized. |
 | `GROK_API_KEY` | Optional local xAI Grok key. `XAI_API_KEY` is also recognized. A Groq key belongs to a different service. |
-| `ENABLE_GROK` | Defaults to `false`. Grok 4.3 requires `true`, a key and explicit engine selection or `--ai grok`. It may incur charges. There is no automatic Grok fallback or Grok watch mode. |
+| `ENABLE_GROK` | Defaults to `false`. Grok 4.3 requires `true`, a key and `--ai grok` in the CLI. It may incur charges. There is no automatic Grok fallback or Grok watch mode. |
 | `GH_TOKEN` | Optional GitHub fine-grained read-only token used by the CLI. The browser has its own separate in-memory GitHub connection. |
 | `PORT` | Defaults to 8787. Use an unused port between 1024 and 65535. |
 
@@ -124,7 +130,7 @@ npm run evaluate
 npm run build
 ```
 
-`npm run dev` serves a credential-free preview of the built dashboard. Use `npm start` for real provider access. The optional local Ollama mode expects `qwen2.5:1.5b` on loopback port 11434. The optional browser model requires device support. Both modes may need a download.
+`npm run dev` serves a credential-free preview of the built dashboard. Use `npm start` for real provider access. The hosted settings show review controls. Provider setup stays in the server configuration.
 
 See [design and research](docs/DESIGN.md) for the data flow, validation, scaling limits and source links. The cloud provider layer lives in `lib/ai.mjs`. The GitHub adapter, local retrieval, diagnostics and web app live in `web/`. The CLI shares those modules. `model/train.py` reproduces the bundled recurrent model with Python and NumPy.
 

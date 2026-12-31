@@ -95,6 +95,12 @@ Select **Save, rebuild, and deploy**. The existing service uses `npm test` to in
 5. If the email has not arrived, choose **Review** next to the repository on the **Dashboard** while the issue is open. Repeat once to check duplicate suppression, then close the test issue. Accepted means Resend accepted the request. Check spam and delivery logs separately.
 6. Review findings using **Check coverage** and **Summarize**. To stop alerts, clear the email checkbox and choose **Save preferences**. **Email or avatar → Account controls → Disconnect GitHub** removes settings, review history and mail records. To remove GitHub access entirely, [uninstall the app](https://github.com/settings/installations) too. **Delete account** requires a recent login and also deletes the Firebase login.
 
+### Account recovery check
+
+Use a test account with an inbox you control. Sign out and choose **Forgot password?**, enter its address, and click **Send reset link**. Open the newest Firebase email, set a new password on the hosted action page and sign in with it. Check the spam folder and the Authentication password reset template if delivery fails. The app gives the same response for an unknown address. Review alerts use a separate sender.
+
+Click your email or avatar to change your password or email. Confirm your identity with the current password or the original sign-in provider. A new email takes effect when you follow its verification link. Sign out and back in, then opt in to critical alerts for that address.
+
 ## Limits and troubleshooting
 
 - Only open issues labeled both `bug` and `critical`, or open critical GitHub Dependabot or code scanning findings, qualify. A label represents a report. It does not confirm the bug. Public previews, CLI runs, imports, examples and syntax errors cannot trigger critical email.

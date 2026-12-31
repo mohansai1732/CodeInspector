@@ -1,6 +1,8 @@
 import {appSetup} from './lib/install.mjs'
 import {authSetup,normalizeFirebase} from './lib/cloud.mjs'
 import {service} from './lib/accounts.mjs'
+import {gzipSync} from 'node:zlib'
+import {createHash} from 'node:crypto'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
@@ -26,6 +28,8 @@ export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=n
   const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port])
   if(hostedOrigin)hosts.add(new URL(hostedOrigin).host)
   const expectedOrigin=req=>hostedOrigin||'http://'+req.headers.host
+  // Cache only the public files of this immutable Render release, never API responses.
+  const assets=new Map()
   let running=false
   return async function handler(req,res){
     const finish=(status,text='',mime='text/plain')=>{
@@ -85,8 +89,22 @@ export function localHandler(port,generate=ollama,ai=createAI({}),hostedOrigin=n
     const file=path==='/'?'index.html':path.slice(1)
     if(!/^(?:fonts\/)?[\w-]+\.(html|js|css|svg|ttf|woff2|txt)$/.test(file))return finish(404)
     try{
-      const raw=await readFile(new URL('./web/'+file,import.meta.url))
-      return finish(200,req.method==='HEAD'?'':raw,types[file.split('.').pop()])
+      const mime=types[file.split('.').pop()]
+      let asset=assets.get(file)
+      if(!asset){
+        const raw=await readFile(new URL('./web/'+file,import.meta.url))
+        if(!hostedOrigin)return finish(200,req.method==='HEAD'?'':raw,mime)
+        const compressed=raw.length>1024&&!file.endsWith('.woff2')?gzipSync(raw):null
+        asset={raw,compressed,etag:'W/"'+createHash('sha256').update(raw).digest('hex')+'"'}
+        assets.set(file,asset)
+      }
+      const zipped=asset.compressed&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')
+      const headers={'Content-Type':mime,'Cache-Control':'public, no-cache','ETag':asset.etag,
+        'Vary':'Accept-Encoding','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}
+      if(zipped)headers['Content-Encoding']='gzip'
+      if(req.headers['if-none-match']===asset.etag){res.writeHead(304,headers);return res.end()}
+      res.writeHead(200,headers)
+      return res.end(req.method==='HEAD'?'':zipped?asset.compressed:asset.raw)
     }catch{return finish(404)}
   }
 }

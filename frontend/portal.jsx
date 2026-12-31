@@ -1,6 +1,6 @@
-import React,{useState,useEffect,useLayoutEffect,useRef} from 'react'
+import React,{useState,useEffect,useLayoutEffect,useRef,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowRight,ChevronRight,Github,Search,Mail,RefreshCw,ExternalLink,Plus,Eye,EyeOff,LogOut,History,FolderGit2,FileText,LayoutDashboard,X} from 'lucide-react'
+import {ArrowLeft,ArrowRight,ChevronRight,Github,Search,Mail,RefreshCw,ExternalLink,Plus,Eye,EyeOff,LogOut,History,FolderGit2,FileText,LayoutDashboard,X} from 'lucide-react'
 
 const docs='https://github.com/mohansai1732/CodeInspector/blob/main/docs/SETUP.md'
 const brand=<a className="brand" href="#dashboard"><img src="./mark.svg" alt=""/>CodeInspector</a>
@@ -19,7 +19,7 @@ function Login({a,route,go,ready,ui}){
     try{
       const s=a.sdk
       if(provider)await s.signInWithPopup(a.auth,provider==='google'?new s.GoogleAuthProvider():new s.GithubAuthProvider())
-      else if(reset){await s.sendPasswordResetEmail(a.auth,email.trim());note('If this address is registered, look for a reset link in your inbox.');return}
+      else if(reset){note(await a.reset(email));return}
       else{
         const pw=e.currentTarget.elements.password.value
         await (create?s.createUserWithEmailAndPassword:s.signInWithEmailAndPassword)(a.auth,email.trim(),pw)
@@ -61,6 +61,49 @@ function Dialog({title,close,busy,children,footer}){
     <div className="panelBody">{children}</div>
     {footer&&<div className="panelFoot">{footer}</div>}
   </dialog>
+}
+
+function Credentials({a,busy,act,clearNotice}){
+  const [kind,edit]=useState('')
+  const providers=a.user.providerData?.map(p=>p.providerId)||[]
+  const provider=providers.includes('password')?'password':providers.find(p=>['google.com','github.com'].includes(p))||'password'
+  function choose(next){
+    clearNotice()
+    edit(next)
+  }
+  async function submit(e){
+    e.preventDefault()
+    const form=e.currentTarget
+    const values=Object.fromEntries(new FormData(form))
+    await act(async()=>{
+      const message=await a.change({...values,kind,provider})
+      form.reset()
+      edit('')
+      return message
+    })
+  }
+  if(!kind)return <div className="flex accessLinks">
+    <button disabled={busy} className="btn4" onClick={()=>choose('email')}>Change email</button>
+    <button disabled={busy} className="btn4" onClick={()=>choose('password')}>Change password</button>
+  </div>
+  return <form className="credentials" onSubmit={submit}>
+    <h3>{kind==='email'?'Change email':'Change password'}</h3>
+    {provider==='password'?<>
+      <label>Current password<input type="password" autoComplete="current-password" name="current" required/></label>
+      <button className="accent" type="button" disabled={busy} onClick={()=>act(()=>a.reset(a.user.email))}>Forgot password?</button>
+    </>:<small>Confirm your identity with {provider==='google.com'?'Google':'GitHub'} when prompted.</small>}
+    {kind==='email'?<>
+      <label>New email address<input type="email" name="email" autoComplete="email" required/></label>
+      <small>Your current email stays active until you confirm the new address.</small>
+    </>:<>
+      <label>New password<input type="password" autoComplete="new-password" minLength={6} name="password" required/></label>
+      <label>Confirm new password<input type="password" autoComplete="new-password" minLength={6} name="confirmation" required/></label>
+    </>}
+    <div className="flex">
+      <button className="btn4 dark" disabled={busy}>{busy?'Please wait…':kind==='email'?'Send verification link':'Update password'}</button>
+      <button className="btn4" type="button" disabled={busy} onClick={()=>choose('')}>Cancel</button>
+    </div>
+  </form>
 }
 
 function Preferences({cfg,syntax,parse,auto,watch,busy}){
@@ -141,7 +184,10 @@ function AccountPanel({a,me,profile,close,onSave,callback,disconnect,remove,revi
   async function act(fn){
     if(busy)return
     wait(true);fail('');say('')
-    try{await fn()}catch(e){fail(a.describe(e))}finally{wait(false)}
+    try{
+      const message=await fn()
+      if(typeof message==='string')say(message)
+    }catch(e){fail(a.describe(e))}finally{wait(false)}
   }
   async function save(review=false){
     const data=await a.api('save',{ids,syntax,auto,mail:mail&&!!a.user?.emailVerified})
@@ -164,6 +210,7 @@ function AccountPanel({a,me,profile,close,onSave,callback,disconnect,remove,revi
     {profile?<div className="profile4">
       <strong className="flex"><Mail/>{me.email}</strong>
       <p>{a.user?.emailVerified?'Verified email':'Verify your email only if you want critical alerts.'}</p>
+      <Credentials {...{a,busy,act}} clearNotice={()=>{fail('');say('')}}/>
       {me.login&&me.repos.length>0?<>{prefs}
         <label className="setting"><input type="checkbox" disabled={!cfg.email||busy} checked={mail} onChange={e=>subscribe(e.target.checked)}/>
           <span>Critical email alerts<small>{cfg.email?'Receive new critical GitHub alerts and critical bug reports. Up to 10 emails a day.':'Email delivery needs sender setup.'}</small></span></label>
@@ -214,30 +261,40 @@ function Dashboard({a,ui,go,route,callback}){
   const [me,update]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false)
   const [panel,open]=useState(route==='repos'||callback?'repos':route==='profile'?'profile':null)
   const [refresh,reload]=useState(0)
-  const [history,showHistory]=useState(false)
+  const [view,setView]=useState('home')
+  const history=view==='history',detail=view==='report'
+  function showReport(){
+    setView('report')
+    window.scrollTo(0,0)
+  }
   const user=a.user
   useEffect(()=>{
     if(!user)return
     let cancel=false
     fail('')
-    a.api('me').then(d=>{if(!cancel)update(d)}).catch(e=>{if(!cancel)fail(a.describe(e))})
+    a.api('me').then(d=>{if(!cancel){a.sync(d);update(d)}}).catch(e=>{if(!cancel)fail(a.describe(e))})
     return ()=>{cancel=true}
   },[refresh,user])
   useEffect(()=>{
+    const home=()=>setView('home')
     const reviewed=()=>reload(x=>x+1)
     const add=()=>open('repos')
+    window.addEventListener('report-clear',home)
+    window.addEventListener('report-open',showReport)
     window.addEventListener('account-reviewed',reviewed)
     window.addEventListener('add-repository',add)
     return ()=>{
+      window.removeEventListener('report-clear',home)
+      window.removeEventListener('report-open',showReport)
       window.removeEventListener('account-reviewed',reviewed)
       window.removeEventListener('add-repository',add)
     }
   },[])
   useLayoutEffect(()=>{
     const results=document.getElementById('dashboard')
-    results.hidden=history
+    results.hidden=history||!!user&&!detail
     return ()=>{results.hidden=true}
-  },[history])
+  },[history,user,detail])
   async function signout(remove=false){
     if(remove){
       if(!confirm('Permanently delete your login, preferences and review history?'))return
@@ -249,37 +306,41 @@ function Dashboard({a,ui,go,route,callback}){
   async function disconnect(){
     if(!confirm('Clear history and disconnect GitHub?'))return
     await a.api('disconnect')
-    ui.clear();open(null);update(null);reload(x=>x+1)
+    ui.clear();navigate(false);open(null);update(null);reload(x=>x+1)
   }
-  async function run(rows){
-    if(busy||ui.running())return
+  async function run(rows,reuse=true){
+    if(busy||ui.running())return ui.toast('A review is already in progress.')
     wait(true);fail('')
     try{
-      await a.review(rows)
-      if(ui.hasReport())document.getElementById('dashboard').scrollIntoView?.({block:'start'})
+      await a.review(rows,reuse)
     }catch(e){fail(a.describe(e))}finally{wait(false)}
   }
   function saved(data,review){
-    if(me.repos.some(r=>!data.repos.some(v=>v.id===r.id)))ui.clear()
-    update(data);open(null);showHistory(false)
-    if(review)void run(data.repos)
+    const changed=!!me.syntax!==data.syntax||me.repos.some(r=>!data.repos.some(v=>v.id===r.id))
+    if(changed)ui.clear()
+    a.sync(data);update(data);open(null)
+    if(changed||panel==='repos')navigate(false)
+    if(review)void run(data.repos,false)
     else ui.toast(panel==='profile'?'Preferences saved.':'Repositories updated.')
   }
   function navigate(next){
-    showHistory(next);window.scrollTo(0,0)
+    setView(next?'history':'home');window.scrollTo(0,0)
     if(next)reload(x=>x+1)
   }
   const projects=me?.repos||[]
-  const latest=new Map()
-  for(const row of me?.history||[])if(!latest.has(row.name))latest.set(row.name,row)
+  const latest=useMemo(()=>{
+    const rows=new Map()
+    for(const row of me?.history||[])if(!rows.has(row.name))rows.set(row.name,row)
+    return rows
+  },[me?.history])
   const date=s=>new Date(s.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
   return <div className="console4">
     <aside className="rail">
-      {brand}
+      <div onClick={e=>{if(user){e.preventDefault();navigate(false)}}}>{brand}</div>
       <div className="railLinks">
         <button aria-current={!history?'page':undefined} onClick={()=>navigate(false)}><LayoutDashboard/> Dashboard</button>
         {user&&<button aria-current={history?'page':undefined} onClick={()=>navigate(true)}><History/> Review history</button>}
-        <button disabled={busy} onClick={()=>{navigate(false);ui.importLogs()}}><FileText/> Add logs</button>
+        <button disabled={busy} onClick={()=>ui.importLogs()}><FileText/> Add logs</button>
       </div>
       <div className="account4">
         {user?<><button className="identity4" disabled={!me||busy} onClick={()=>open('profile')} title={user.email} aria-label={'Open profile for '+user.email} aria-haspopup="dialog">
@@ -289,15 +350,16 @@ function Dashboard({a,ui,go,route,callback}){
       </div>
     </aside>
     <div className="content4">
+      {detail&&user?<button className="accent back4" onClick={()=>navigate(false)}><ArrowLeft/> Back to dashboard</button>:
       <div className="across row4">
         <h1>{history?'Review history':'Dashboard'}</h1>
         {!history&&<div className="flex">
           {projects.length>1&&<button disabled={busy} className="btn4" onClick={()=>run(projects)}><RefreshCw/> Review all</button>}
           <button className="btn4 dark" disabled={busy||!!user&&!me} onClick={()=>user?open('repos'):ui.public('')}><Plus/> Add repository</button>
         </div>}
-      </div>
+      </div>}
       <Notice text={error} error/>{error&&<button className="accent" onClick={()=>reload(x=>x+1)}><RefreshCw/> Retry</button>}
-      {user&&(!me?!error&&<p role="status">Opening dashboard…</p>:history?
+      {user&&!detail&&(!me?!error&&<p role="status">Opening dashboard…</p>:history?
         <section className="table4">
           {!me.history.length&&<div className="nothing"><History/><h2>No reviews yet</h2><p>Run a review from the dashboard to see its summary here.</p></div>}
           {me.history.map((s,i)=><div className="project4" key={i}><div><strong>{s.name}</strong><small>{date(s)}{s.commit?' · Push '+s.commit.slice(0,7):''}</small></div>

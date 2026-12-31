@@ -11,24 +11,26 @@ import {esc,icon,btn,badge,age,terrain} from './ui.js'
 
 const $=id=>document.getElementById(id)
 const dlg=$('dialog'), main=$('main')
-const horizon=terrain(), started=Date.now()
-let mode='demo', reports=[], api=null, last=started, errors=[]
+let horizon
+const started=Date.now()
+let cachedCount=0, mode='demo', reports=[], api=null, last=started, errors=[]
 let busy=false, names=[], timer, toastTimer, runController=0, watch=false, notify=false, engine='rnn'
 let checked=new Set(), inbox=[], unread=0, notes=[], chat=[], scope=null
 let filter=defaults()
 let engineSelected=false
-let engines={gemini:false,grok:false},autoBrief=false,generated=null,personalDiagnostics={},rowLimit=40
-const remoteEngine=()=>['gemini','grok'].includes(engine)?engine:null
-const engineName=()=>({gemini:'Gemini Auto',grok:'Grok · metered',rnn:'Built-in RNN',device:'On-device AI',ollama:'Local Ollama',search:'Local search'})[engine]
+let engines={gemini:false},autoBrief=false,generated=null,personalDiagnostics={},rowLimit=40
+const remoteEngine=()=>engine==='gemini'?engine:null
+const reportLabel=()=>cachedCount&&cachedCount===reports.length?'Saved review':cachedCount?'Includes saved reviews':labels[mode]
+const timeLabel=()=>mode==='file'?'Report from ':reports.length>1&&cachedCount?'Oldest review ':'Last checked '
+const openReport=()=>window.dispatchEvent(new Event('report-open'))
 async function detectEngines(){
   try{
     const res=await fetch('/api/status',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)})
     if(!res.ok)return
     const data=await res.json()
-    engines={gemini:data.gemini===true,grok:data.grok===true}
+    engines={gemini:data.gemini===true}
     if(!['localhost','127.0.0.1'].includes(location.hostname)&&!account.verified())engines.gemini=false
-    if(engines.gemini&&!engineSelected&&engine==='rnn'&&!$('engine')&&!$('chat'))engine='gemini'
-    if(!busy&&!dlg.open&&reports.length&&document.activeElement===document.body)render()
+    if(engines.gemini&&!engineSelected&&engine==='rnn'&&!$('cloud')&&!$('chat'))engine='gemini'
   }catch{/* Static hosting keeps the built-in model. */}
 }
 async function makeBrief(auto=false){
@@ -50,7 +52,7 @@ async function makeBrief(auto=false){
     generated=result
     const button=document.querySelector('[data-do="brief"]')
     if(button)button.textContent='View review'
-    toast('Gemini review ready. Open View review in the agent brief.')
+    toast('Summary ready. Open View review in the agent brief.')
   }catch(e){
     if(active===runController&&current===reports){
       toast('Local review available. '+clean(e.message,130))
@@ -61,7 +63,16 @@ function defaults(){return {level:'',repo:'',kind:'',reviewed:'',q:''}}
 
 const labels={demo:'Demo data',live:'Live GitHub',file:'Imported report'}
 const short=r=>r.split('/')[1]
-const list=()=>allItems(reports)
+// The report array is replaced on import and refresh. Filtering never needs a second sort.
+const indexes=new WeakMap()
+function index(){
+  if(!indexes.has(reports)){
+    const sorted=allItems(reports)
+    indexes.set(reports,{sorted,rowIndex:new Map(sorted.map((item,i)=>[item.id,i]))})
+  }
+  return indexes.get(reports)
+}
+const list=()=>index().sorted
 const section=(title,body,action='',cls='')=>`<section class="card ${cls}"><div class="section-head"><h2>${title}</h2>${action}</div>${body}</section>`
 const checkedLabel=i=>i.stale?'Stale':checked.has(i.id)?'Reviewed':'Open'
 const option=(value,label,selected)=>`<option value="${esc(value)}" ${value===selected?'selected':''}>${esc(label)}</option>`
@@ -88,27 +99,27 @@ function connectBtn(){return btn('connect',account.user?'Add repository':'Connec
 function render(){
   if(!reports.length){main.replaceChildren();return}
   const t=reports.length===1?esc(reports[0].repo):'Review · '+reports.length+' repositories'
-  const when=mode==='file'?'Report from ':'Last checked '
-  main.innerHTML=`<div class="lead"><div><div class="row title"><h2>${t}</h2><span class="mode ${mode}">${labels[mode]}</span></div>
+  const when=timeLabel()
+  main.innerHTML=`<div class="lead"><div><div class="row title"><h2>${t}</h2><span class="mode ${mode}">${reportLabel()}</span></div>
   <div class="row date" id="date">${icon('clock',15)}${when}${esc(age(new Date(last).toISOString()).toLowerCase())}</div></div>
   <div class="actions">
     ${btn('coverage','Check coverage','shield')}
-    ${mode!=='file'&&!api?.managed?btn('run',busy?'Checking…':'Run check','refresh',busy?'loading':''):''}
+    ${mode!=='file'?btn('run',busy?'Checking…':api?.managed?'Run again':'Run check','refresh',busy?'loading':''):''}
     <span class="notifier">${btn('inbox','','bell','icon','','Notifications')}${unread?'<b></b>':''}</span>
     ${btn('settings','','settings','icon','','Settings')}
   </div></div>
   <div id="progress" role="status">${busy?'Reading from GitHub…':''}</div>
   ${errors.length?`<div class="notice alert">${icon('warn')}<div>${errors.map(e=>esc(e.repo)+' — '+esc(e.message)).join('<br>')}</div></div>`:''}
   ${overview()}
-  <footer><span>${icon('shield',16)} Read-only · ${esc(engineName())}</span><div>${btn('import','Import data','upload','link small')}${btn('export','Export report','download','link small')}</div></footer>`
+  <footer><span>${icon('shield',16)} Read-only</span><div>${btn('import','Import data','upload','link small')}${btn('export','Export report','download','link small')}</div></footer>`
   showRows()
   if(busy) main.querySelectorAll('[data-do="run"],[data-do="connect"]').forEach(b=>b.disabled=true)
 }
 function overview(){
   const items=list(), total=items.length, rc=reports.length
   const grouped=items.some(i=>i.kind==="runtime"&&i.key.startsWith("summary"))
-  const hero=`<section class="hero">${horizon}<div class="hero-txt"><div class="hero-label">${icon('shield',20)}${grouped?"Finding groups":"Open findings"}</div>
-    <div class="metric"><strong>${total}</strong><span>across ${rc} ${rc===1?'repository':'repositories'}</span></div>
+  const hero=`<section class="hero">${horizon??=terrain()}<div class="hero-txt"><div class="hero-label">${icon('shield',20)}${grouped?"Finding groups":"Open findings"}</div>
+    <div class="metric"><strong>${total}</strong><span>${rc===1?'in this repository':'across '+rc+' repositories'}</span></div>
     <div class="stats">${levels.map(l=>`<button class="stat ${l.toLowerCase()} ${filter.level===l?'chosen':''}" data-do="severity" data-val="${l}"><i></i><b>${count(items,l)}</b> ${l}</button>`).join('')}</div></div></section>`
   const next=items.find(i=>!checked.has(i.id)&&!i.stale)
   const gaps=reports.flatMap(r=>Object.values(r.checks)).filter(c=>c.state!=='ok').length
@@ -122,16 +133,16 @@ function overview(){
   const agent=section(`<span class="magic">${icon('spark',21)}</span>Agent brief`,`<p>${brief}</p>
     <form id="quick" class="quick"><input name="q" placeholder="Ask about your findings…" maxlength="500" aria-label="Ask about your findings"><button type="submit" aria-label="Ask agent">${icon('message',19)}</button></form>`,btn('brief',generated?'View review':'Summarize','','link small'),'brief')
   const findings=section(`Findings <span class="total" id="result-count">${total}</span>`,
-    `<div id="filter-line"></div><div id="results"></div>`,
+    `<div id="filter-line"></div><div id="results" class="${rc===1?'singleRepo':''}"></div>`,
     `<div class="row find-actions"><label class="search">${icon('search',17)}<input id="query" aria-label="Search findings" placeholder="Search findings" maxlength="100" value="${esc(filter.q)}"></label>${btn('filter','Filter','filter','compact')}</div>`,'findings')
   return `<div class="grid">${hero}${agent}${findings}</div>`
 }
 function showRows(){
   const selected=Object.entries(filter).filter(([k,v])=>k!=='q'&&v)
   $('filter-line').innerHTML=selected.map(([k,v])=>btn('unfilter',k==='kind'?sources[v]:v,'x','chip',k)).join('')
-  const sorted=list(), rowIndex=new Map(sorted.map((i,j)=>[i.id,j]))
+  const {sorted,rowIndex}=index(), query=filter.q.trim().toLowerCase()
   const items=sorted.filter(i=>(!filter.level||i.level===filter.level)&&(!filter.repo||i.repo===filter.repo)&&(!filter.kind||i.kind===filter.kind)&&(!filter.reviewed||checkedLabel(i)===filter.reviewed)&&
-    [i.repo,i.evidence,i.title,i.level,sources[i.kind]].join(' ').toLowerCase().includes(filter.q.toLowerCase().trim()))
+    (!query||[i.repo,i.evidence,i.title,i.level,sources[i.kind]].join(' ').toLowerCase().includes(query)))
   $('result-count').textContent=items.length
 
   $('results').innerHTML=items.length?`<div class="thead item"><span>Severity</span><span>Finding</span><span>Repository</span><span>Detected</span><span></span></div>`+items.slice(0,rowLimit).map(i=>`
@@ -169,7 +180,7 @@ function detail(j){
 }
 function filters(){
   const select=(label,k,choices)=>`<label>${label}<select name="${k}">${option('','All','')}${choices.map(([v,l])=>option(v,l,filter[k])).join('')}</select></label>`
-  modal('Filter findings',`<form id="filters" class="fields">${select('Repository','repo',reports.map(r=>[r.repo,r.repo]))}
+  modal('Filter findings',`<form id="filters" class="fields">${reports.length>1?select('Repository','repo',reports.map(r=>[r.repo,r.repo])):''}
     ${select('Severity','level',levels.map(l=>[l,l]))}${select('Source','kind',Object.entries(sources))}${select('Review status','reviewed',['Open','Reviewed','Stale'].map(l=>[l,l]))}
     <div class="dialog-actions">${btn('reset','Clear filters','','link')}<button class="btn primary">Apply filters</button></div></form>`)
 }
@@ -178,7 +189,7 @@ function coverage(kind){
   <div class="dialog-actions">${btn('import','Import data','upload')}${connectBtn()}</div>`)
 }
 function resetSession(){
-  watch=false;clearInterval(timer)
+  cachedCount=0;watch=false;clearInterval(timer)
   autoBrief=false;generated=null;personalDiagnostics={};rowLimit=40;checked.clear();inbox=[];notes=[];chat=[];scope=null;unread=0;filter=defaults();errors=[];api=null;names=[]
 }
 function startDemo(){
@@ -229,7 +240,7 @@ async function findRepos(form){
     modal('Choose repositories',`<form id="choose" class="fields"><p>Select up to 12 repositories you maintain. ${client.authenticated?'GitHub will check which alerts you can read.':'This review uses public data only.'}</p>
     <div class="choices">${repos.map((r,j)=>`<label class="option"><input type="checkbox" value="${j}" ${j<2?'checked':''}>${icon('repo')}${esc(r)}</label>`).join('')}</div>
     ${once?'':`<label class="option"><input type="checkbox" id="poll" checked>Recheck automatically while this tab is open</label>`}
-    ${!once&&engine==='gemini'?`<label class="option"><input type="checkbox" id="auto-brief" checked>Use Gemini for new or changed findings</label><small>Only categories, counts and severity go to Google. Keep this off for sensitive projects.</small>`:''}
+    ${!once&&engine==='gemini'?`<label class="option"><input type="checkbox" id="auto-brief" checked>Summarize new or changed findings online</label><small>Only categories, counts and severity go to Google. Keep this off for sensitive projects.</small>`:''}
     ${once?'':'<small>New findings appear in the inbox. You can change notifications in Settings.</small>'}
     <small id="failure" role="alert"></small><div class="dialog-actions">${btn('connect','Back')}<button type="submit" class="btn primary">${once?'Run review':'Run first check'}</button></div></form>`)
   } finally {submit.disabled=false;submit.textContent='Find repositories'}
@@ -243,20 +254,24 @@ async function checkNow(fresh=null){
   if(busy) return
   if(mode==='file'&&!fresh) return importDialog()
   const initial=!!fresh
+  const restored=fresh?.client.cached||0
+  const allCached=initial&&restored===fresh.names.length
   // Keep local logs and review flags when rechecking the same saved projects.
   const sameProjects=fresh?.client.managed && api?.managed && mode==='live' &&
     names.length===fresh.names.length && names.every((name,i)=>name===fresh.names[i])
   const replace=initial&&!sameProjects
   const before=replace?[]:reports
+  const diagnostics=replace&&!(fresh?.client.managed&&api?.managed)?{}:personalDiagnostics
   const run=++runController
-  busy=true;render()
-  if(initial) modal('Reviewing GitHub',`<div class="row loading">${icon('refresh')}<span id="running" role="status">Starting checks…</span></div><p>Reading repository metadata. No project code is executed.</p>${btn('stop','Cancel')}`)
+  busy=true
+  if(!initial)render()
+  if(initial&&!allCached) modal('Reviewing GitHub',`<div class="row loading">${icon('refresh')}<span id="running" role="status">Starting checks…</span></div><p>Reading repository metadata. No project code is executed.</p>${btn('stop','Cancel')}`)
   try {
     let result
     if(mode==='demo'&&!fresh){
       result={reports:demo(started).map(r=>withDiagnostics(r,personalDiagnostics[r.repo])),errors:[]}
     } else {
-      result=await review(fresh?.client||api,fresh?.names||names,{progress:(repo,step)=>{if(run!==runController) throw Error('Cancelled');progress(repo,step)},previous:before,diagnostics:replace?{}:personalDiagnostics})
+      result=await review(fresh?.client||api,fresh?.names||names,{progress:(repo,step)=>{if(run!==runController) throw Error('Cancelled');progress(repo,step)},previous:before,diagnostics})
     }
     if(run!==runController) return
     if(!result.reports.length){
@@ -266,19 +281,26 @@ async function checkNow(fresh=null){
     }
     if(initial){
       if(replace){
-        resetSession();mode='live';names=fresh.names;setWatch(fresh.poll);autoBrief=!!fresh.automatic
+        resetSession()
+        personalDiagnostics=diagnostics
+        mode='live';names=fresh.names;autoBrief=!!fresh.automatic
       }
-      api=fresh.client;close()
+      api=fresh.client
+      if(replace)setWatch(fresh.poll)
+      close()
     }
     errors=result.errors
     const priorFailures=before.flatMap(r=>Object.values(r.checks)).filter(c=>c.state==='error').length
     const delta=compare(before,result.reports)
     reports=preserve(before,result.reports)
-    last=Date.now()
+    cachedCount=restored
+    last=api?.managed?Math.min(...reports.map(r=>Date.parse(r.at)||Date.now())):Date.now()
+    if(initial)openReport()
+    if(allCached)return
     for(const i of [...delta.added,...delta.cleared]) checked.delete(i.id)
     const n=delta.added.length, unavailable=reports.flatMap(r=>Object.values(r.checks)).filter(c=>c.state==='error').length
-    const details=`${n} new or changed · ${delta.cleared.length} no longer listed · ${unavailable} failed reads`
-    if(n||unavailable>priorFailures||errors.some(e=>!reports.some(r=>r.repo===e.repo))){
+    const details=restored?`${restored} saved · ${reports.length-restored} checked · ${errors.length} failed`:`${n} new or changed · ${delta.cleared.length} no longer listed · ${unavailable} failed reads`
+    if(!restored&&(n||unavailable>priorFailures||errors.some(e=>!reports.some(r=>r.repo===e.repo)))){
       addInbox(n?'Findings to review':'Coverage incomplete',details,delta.added)
       if(notify && n && !initial && mode==='live') sendNotification(n)
     }
@@ -311,26 +333,20 @@ function setWatch(on){
   timer=setInterval(()=>{if(!busy&&!document.querySelector('dialog[open]')) checkNow().catch(e=>toast(e.message))},mins*60000)
 }
 function settings(){
-  const local=['localhost','127.0.0.1'].includes(location.hostname)
   const poll=pollMinutes(names.length,api?.authenticated)
   modal('Settings',`<div class="fields">
-    <div class="notice">${icon('shield')}<span>${mode==='demo'?'You are viewing sample data.':mode==='file'?'You are viewing a local snapshot.':api.authenticated?'Connected to GitHub.':'Connected in public mode.'} Reports, notes and review history live in this tab. Export results before reloading.</span></div>
-    <h3>Notifications</h3>
-    <label class="option"><input id="watch" type="checkbox" ${watch?'checked':''} ${mode!=='live'?'disabled':''}>Check every ${poll} minutes while open</label>
-    <label class="option"><input id="notify" type="checkbox" ${notify?'checked':''} ${mode!=='live'?'disabled':''}>Browser alerts for new findings</label>
-    <small>${mode==='live'?'The browser may pause background tabs. The inbox works without notification permission.':'Connect GitHub to turn on periodic checks and browser alerts.'}</small>
-    <h3>AI providers</h3>
-    <div class="models">
-      <div><strong>Google Gemini</strong><span class="status ${engines.gemini?'ok':''}">${engines.gemini?'Key set':'No key'}</span></div>
-      <small>3.5 Flash-Lite handles routine reviews. 3.8 Flash handles serious security alerts.</small>
-      <div><strong>Grok 4.3</strong><span class="status ${engines.grok?'ok':''}">${engines.grok?'Manual · metered':'Off'}</span></div>
-      <small>${local?'Add keys to .env and restart the server. Grok also needs ENABLE_GROK=true.':'The hosted app uses private server settings. A local .env only affects the downloaded copy.'}</small>
-    </div>
-    <label>Answer engine<select id="engine">${engines.gemini?option('gemini','Gemini · auto-select',engine):''}${engines.grok?option('grok','Grok 4.3 · may incur charges',engine):''}${option('rnn','CodeInspector RNN · built in',engine)}${option('search','Local search + guided answers',engine)}${option('device','On-device AI (supported browsers)',engine)}${local?option('ollama','Ollama · local Qwen 2.5',engine):''}</select></label>
-    <small>Cloud reviews send category, count, severity and task only. Source text, notes, titles, names and questions stay on this device. Grok is never selected automatically.</small>
-    ${mode==='live'&&engines.gemini?`<label class="option"><input id="auto-toggle" type="checkbox" ${autoBrief?'checked':''} ${engine!=='gemini'?'disabled':''}>Gemini review after changes</label>`:''}
-    <div class="row wrap-row">${btn('notes','Add notes','book')}${btn('import','Import data','upload')}</div>
-    <div class="dialog-actions">${mode!=='demo'?btn('disconnect','Disconnect & clear','','link'):''}${btn('close','Done','','primary')}</div></div>`)
+    ${mode==='live'?`<h3>Notifications</h3>
+      <label class="option"><input id="watch" type="checkbox" ${watch?'checked':''}>Check every ${poll} minutes while open</label>
+      <label class="option"><input id="notify" type="checkbox" ${notify?'checked':''}>Browser alerts for new findings</label>
+      <small>${account.user?'Manage email alerts by clicking your email or avatar.':'Automatic checks require an open tab.'}</small>`:''}
+    ${engines.gemini?`<h3>Summaries</h3>
+      <label class="option"><input id="cloud" type="checkbox" ${remoteEngine()?'checked':''}>Allow online summaries</label>
+      <small>Only finding categories, severity, counts and the task are shared. Your source code and notes stay private.</small>
+      ${mode==='live'?`<label class="option"><input id="auto-toggle" type="checkbox" ${autoBrief?'checked':''} ${remoteEngine()?'':'disabled'}>Summarize new findings automatically</label>`:''}`:''}
+    <h3>Review data</h3>
+    <div class="row wrap-row">${btn('notes','Add notes','book')}${btn('import','Import data','upload')}${btn('export','Export report','download')}</div>
+    <small>Export a copy before reloading if you need to keep this report.</small>
+    <div class="dialog-actions">${mode!=='demo'?btn('disconnect','Clear this session','','link'):''}${btn('close','Done','','primary')}</div></div>`)
 }
 function download(name,data){
   const a=document.createElement('a')
@@ -389,13 +405,13 @@ async function ingest(form){
     const delta=compare(prev?[prev]:[],[r])
     for(const item of [...delta.added,...delta.cleared])checked.delete(item.id)
     if(delta.added.length)addInbox('New diagnostics',d.status.note,delta.added)
-    filter=defaults();filter.kind=kind;filter.repo=r.repo
+    filter=defaults();filter.kind=kind;if(reports.length>1)filter.repo=r.repo
   }else {
     const extra=chunks(f.name,content)
     if(notes.length+extra.length>450) throw new Error('This session has reached its notes limit. Clear the session first.')
     notes.push(...extra)
   }
-  close();render();toast('Imported '+clean(pasted?'log':f.name,90))
+  close();render();openReport();toast('Imported '+clean(pasted?'log':f.name,90))
   if(type==='notes') ask()
 }
 async function generate(system,input){
@@ -410,17 +426,17 @@ async function generate(system,input){
   try {return await session.prompt(input)} finally {session.destroy()}
 }
 function chatHTML(){
-  return chat.map(m=>`<div class="question">${esc(m.q)}</div><div class="answer"><small>${icon('spark',15)} ${esc(m.result?.engine||'Retrieving evidence…')}</small>
+  return chat.map(m=>`<div class="question">${esc(m.q)}</div><div class="answer"><small>${icon('spark',15)} ${m.result?'Review assistant':'Retrieving evidence…'}</small>
     ${m.result?`<p>${esc(m.result.text)}</p>${m.result.refs.map((ref,i)=>`<details><summary>[${i+1}] ${esc(ref.title)}</summary><p>${esc(ref.text)}</p>${ref.url?external(ref.url,'Read guide'):''}</details>`).join('')}`:''}</div>`).join('')
 }
 function ask(item=null){
   scope=item
-  modal('Ask agent',`<div class="chat-meta"><span class="mode">${labels[mode]}</span><span>${notes.length} note passages</span>${btn('notes','Add notes','plus','link small')}</div>
+  modal('Ask agent',`<div class="chat-meta"><span class="mode">${reportLabel()}</span><span>${notes.length} note passages</span>${btn('notes','Add notes','plus','link small')}</div>
     <div id="messages">${chat.length?chatHTML():`<div class="intro"><span class="magic">${icon('spark',24)}</span><h2>What needs a closer look?</h2><p>Ask about findings, build logs or project notes. Expand a source to see the evidence.</p></div>`}</div>
     ${scope?`<div class="notice">${esc(scope.title)}${btn('ask','','x','icon','','Remove focus')}</div>`:
       `<div class="suggestions">${['What should I fix first?',list().some(i=>i.kind==='runtime'&&i.key.startsWith('summary'))?'How many vulnerabilities did npm report?':'Which checks failed?','What checks were skipped?'].map(q=>btn('suggest',q,'','chip',q)).join('')}</div>`}
     <form class="quick" id="chat"><input name="q" id="question" placeholder="Ask about your findings…" aria-label="Your question" maxlength="500" required><button type="submit" class="btn primary">Ask</button></form>
-    <div class="row chat-bottom">${btn('settings',engineName(),'settings','link small')}${btn('clearChat','Clear chat','','link small')}</div>`,'chat')
+    <div class="row chat-bottom">${btn('settings','Settings','settings','link small')}${btn('clearChat','Clear chat','','link small')}</div>`,'chat')
   $('question').focus()
   $('messages').scrollTop=$('messages').scrollHeight
 }
@@ -520,7 +536,7 @@ document.addEventListener('click',async e=>{
       case 'focus':{const i=list()[j];ask(i);return await send('How should I review '+i.title+'?')}
       case 'suggest':return await send(v)
       case 'clearChat':chat=[];return ask()
-      case 'disconnect':clearWorkspace();return portal.go(account.user?'dashboard':'login')
+      case 'disconnect':clearWorkspace();window.dispatchEvent(new Event('report-clear'));return portal.go(account.user?'dashboard':'login')
     }
   }catch(e){error(e)}
 })
@@ -530,8 +546,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target
   if(el.id==='type') setImport()
-  if(el.id==='engine'){
-    engineSelected=true;engine=el.value;generated=null
+  if(el.id==='cloud'){
+    engineSelected=true;engine=el.checked?'gemini':'rnn';generated=null
     if(engine!=='gemini')autoBrief=false
     if($('auto-toggle')){$('auto-toggle').disabled=engine!=='gemini';$('auto-toggle').checked=autoBrief}
     render()
@@ -552,21 +568,20 @@ window.addEventListener('keydown',e=>{
   if(!$('dashboard').hidden&&reports.length&&!document.querySelector('dialog[open]')&&(e.metaKey||e.ctrlKey)&&e.key==='k'&&!busy&&!dlg.open){e.preventDefault();ask()}
 })
 setInterval(()=>{
-  if($('date')) $('date').innerHTML=icon('clock',15)+(mode==='file'?'Report from ':'Last checked ')+esc(age(new Date(last).toISOString()).toLowerCase())
+  if($('date')) $('date').innerHTML=icon('clock',15)+timeLabel()+esc(age(new Date(last).toISOString()).toLowerCase())
 },60000)
 function clearWorkspace(){
+  account.clear()
   runController++;busy=false;pending=null;notify=false;close();resetSession()
   mode='demo';reports=[];main.replaceChildren();$('toast').hidden=true;engine='rnn';engineSelected=false
 }
 const account=makeAccount({toast,run:async(client,names)=>{
-  const active=runController
-  await detectEngines()
-  if(active!==runController)return
+  if(!client.cached)void detectEngines()
   await checkNow({client,names,poll:false,automatic:false})
 }})
 setReviewAuth(account.headers)
 const portal=mount(account,{
-  clear:clearWorkspace,close,running:()=>busy,hasReport:()=>reports.length>0,
+  clear:clearWorkspace,close,running:()=>busy,
   demo:()=>{startDemo();void detectEngines()},
   public:connect,
   importLogs:()=>importDialog(0,'diagnostic'),
