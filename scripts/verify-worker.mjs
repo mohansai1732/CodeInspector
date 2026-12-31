@@ -6,7 +6,7 @@ const read=(path,headers={},env=blank)=>worker.fetch(new Request(origin+path,{he
 const post=(body,from=origin,headers=identity)=>worker.fetch(new Request(origin+'/api/review',{
   method:'POST',headers:{...headers,origin:from,'content-type':'application/json'},body
 }),blank)
-for(const path of ['/','/portal.js','/portal.css','/logs.js','/app.js','/setup.js','/style.css','/brief.js']){
+for(const path of ['/','/portal.js','/chain-runtime.js','/portal.css','/logs.js','/app.js','/setup.js','/style.css','/brief.js']){
   const response=await read(path)
   assert.equal(response.status,200)
   assert((await response.arrayBuffer()).byteLength>100)
