@@ -191,10 +191,49 @@ export const instruction='You are a read-only maintenance assistant. Use only th
 export function prompt(q,refs){
   return JSON.stringify({question:clean(q,500),evidence:refs.map((r,i)=>({source:i+1,title:r.title,excerpt:clean(r.text,950)}))})
 }
+const concepts=[
+  [/^(?:software )?(?:bug|bugs|defect|error)$/, 'A bug is a defect that makes software behave differently from what was expected.', 'An incorrect condition, unexpected input or missing error handling can cause it.', 'Reproduce the problem, write a failing test, correct the behavior and rerun the test.'],
+  [/^(?:dependency vulnerability|vulnerable dependency|dependency alert)$/, 'A dependency vulnerability is a known security issue in a package your project uses.', 'Your lockfile may include an affected version directly or through another package.', 'Check the advisory and dependency chain, upgrade to a compatible fixed version and run your tests.'],
+  [/^(?:syntax error|parse error)$/, 'A syntax error means a parser could not read the file using the expected language rules.', 'A missing delimiter or a mismatch between the file type and parser can cause this.', 'Check the first diagnostic and the preceding line, correct the syntax or parser configuration, then rebuild.'],
+  [/^(?:build failure|failed build|deployment error)$/, 'A build failure means a step required to prepare the application did not finish successfully.', 'Common causes include incompatible dependencies, missing configuration or a compilation error.', 'Find the first failed step, compare the runtime and build settings with a working build, then rerun the same build.'],
+  [/^runtime error$/, 'A runtime error occurs while the application is running.', 'Unexpected input, missing configuration or an unavailable service can interrupt execution.', 'Check the first exception and its stack trace, reproduce it with safe test data and add a regression test.']
+]
+function generalHelp(q){
+  const term=q.toLowerCase().trim().replace(/[?!.]+$/,'')
+    .match(/^(?:what (?:is|are)|explain|define) (?:an? )?([a-z ]+?)(?: and how (?:to|do i|can i) (?:fix|resolve) (?:it|them))?$/)?.[1]
+  const entry=term&&concepts.find(([pattern])=>pattern.test(term))
+  if(entry)return {text:entry.slice(1).join('\n\n'),refs:[],mode:'general',engine:'General guidance'}
+}
+function troubleshooting(result){
+  const item=result.refs[0]?.item
+  if(!item)return result
+  const kind=item.kind==='diagnostic'&&item.key?.startsWith('npm-')?'dependency':item.kind
+  const possible={
+    dependency:concepts[1][2],syntax:concepts[2][2],runtime:concepts[4][2],
+    build:item.key==='coverage'?'Workflow history may be missing or inaccessible. This alone does not establish a failed build.':concepts[3][2],
+    ci:'A required check may have failed, timed out or been cancelled. Check its conclusion.',
+    diagnostic:'The actual result may differ from an assertion, lint rule or compiler requirement.',
+    bug:'The issue describes a symptom. Reproduce the reported steps and compare expected and actual results before changing code.',
+    branch:'A rule may be absent or may apply to a different branch.'
+  }
+  const sessionBlank=item.kind==='bug'&&/session/i.test(item.title)&&/blank (page|screen)/i.test(item.title)
+  const why=sessionBlank?'One possibility is that the app stops showing protected content after a session expires but never displays the sign-in screen. The issue report alone cannot confirm this.':possible[kind]||'The report alone cannot confirm the underlying cause.'
+  const next=sessionBlank?'Test with an expired session. Check whether the app leaves its loading state and shows sign-in when authentication expires. Add a test that asserts the sign-in screen appears. ':''
+  return {...result,mode:'explain',text:(item.stale?'Previous review only. ':'')+item.title+' [1]\n'+item.evidence+
+    '\n\nPossible explanation\n'+why+'\n\nWhat to do next\n'+next+guideFor(item).text+' [2]',
+    refs:[doc(item),guide(item)],engine:'Local guidance'}
+}
+
 export async function answer(q,reports,options={}){
   const {notes=[],previous}=options
-  const followUp=/^(?:how (?:do i|can i|to) (?:fix|resolve) (?:it|this|that)|why is (?:it|that)|tell me more|what about (?:it|that)|explain (?:it|that|this))\s*[?.!]*$/i.test(q.trim())
+  q=clean(q,500).replace(/\bhwo\b/gi,'how')
+  const general=generalHelp(q)
+  if(general)return general
+  const followUp=/^(?:how (?:(?:do|can|should) (?:i|we)|to) (?:fix|resolve|solve) (?:it|this|that|the (?:bug|issue|error)|this (?:bug|issue|error))|why (?:is|did|does|has|was) (?:it|this|that|the bug|this bug)(?: (?:happen|occur|happening|occurring|failed|fail|failing|happened))?|what (?:caused (?:it|this|that)|is the (?:root )?cause)|tell me more|what about (?:it|that)|explain (?:it|that|this))\s*[?.!]*$/i.test(q.trim())
   const focus=options.focus||(followUp?previous:null)
+  const needsHelp=followUp||/\b(?:how (?:to|do i|can i|should i|should we|can we) (?:resolve|fix|solve)|why (?:did|does)|what caused|root cause|how should i review)\b/i.test(q)
+  if(followUp&&(!focus||!allItems(reports).some(i=>i.id===focus.id&&i.repo===focus.repo)))
+    return {text:'Which finding do you mean? Open a finding and select Ask agent, or include the error name in your question.',refs:[],mode:'unknown',engine:'Local guidance'}
   // Keep user evidence in the invocation closure. Only stage markers enter callbacks.
   let evidence, output
   const search=()=>{
@@ -204,9 +243,24 @@ export async function answer(q,reports,options={}){
       evidence={...evidence,text:'The available evidence does not identify an exact line. Add a compiler diagnostic or a log with a file and line number.'+(evidence.refs[0]?.item?' Related finding [1].':'')}
       return 'evidence'
     }
+    if(needsHelp&&evidence.refs[0]?.item&&evidence.refs[1]?.type==='guide'){
+      evidence=troubleshooting(evidence)
+      return 'troubleshoot'
+    }
     return ['runtime','syntax'].includes(evidence.refs[0]?.item?.kind)||evidence.refs[0]?.item?.key?.startsWith('npm-') ? 'evidence' : 'explain'
   }
   const compose=async route=>{
+    if(route==='troubleshoot'){
+      output=evidence
+      const item=evidence.refs[0].item
+      if(options.remote&&!item.stale){
+        try{
+          const extra=await cloudReview([item],'explain',options.remote,options.request)
+          output={...evidence,engine:extra.engine,text:evidence.text+'\\n\\nAdditional guidance\\n'+extra.text}
+        }catch{output={...evidence,engine:'Local guidance · online review unavailable'}}
+      }
+      return 'complete'
+    }
     output=route==='evidence' ? {...evidence,engine:'Local evidence'} : await generateAnswer(evidence,q,options)
     return 'complete'
   }
