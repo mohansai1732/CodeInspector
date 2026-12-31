@@ -30,3 +30,4 @@ coverage/
 .openai/
 web/portal.js
 web/jakarta.woff2
+web/chain-runtime.js
