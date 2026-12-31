@@ -16,7 +16,7 @@ const vocabulary = {
   dependency:'package dependency dependencies library npm pip update patch outdated version advisory dependabot upgrade',
   build:'ci cd workflow github action failed failing failure pipeline tests build error broken continuous integration',
   branch:'branch rules pull request merge protected unprotected protection push main',
-  access:'authorization role guest permission permissions denied forbidden allowed edit admin user access rbac policy mismatch restriction unrestricted unauthorized',
+
   bug:'bug report issue ticket reported',
   code:'code scan scanning codeql static analysis scanner warning logging'
 }
@@ -68,7 +68,7 @@ const topics=[
   'crash exception runtime stack error typeerror referenceerror failed failure',
   'dependency dependencies npm advisory package vulnerability vulnerabilities upgrade library patch',
   'performance slow latency chunk bundle loading large',
-  'unexpected permission denial denied allowed role access guest restricted',
+  'workflow pipeline actions continuous integration job runner failed',
   'test suite assertion fail failed integration regression',
   'parse syntax parser typescript jsx invalid token'
 ].map(t=>new Set(words(t)))
@@ -139,8 +139,8 @@ export function retrieve(q,reports,notes=[],focus=null) {
   const termSet=new Set(words(q))
   const kinds=Object.entries(vocabulary).filter(([,v])=>words(v).some(t=>termSet.has(t))).map(([k])=>k)
   if(kinds.length>1 && kinds.includes('bug') && !/\bbugs?\b/i.test(q)) kinds.splice(kinds.indexOf('bug'),1)
-  if(/role tests?|test.*role|unauthorized|permission|guest|access control|(user|guest|role|allow|deny|permission|access).*(break|rule|restrict|access|edit|denied|allow)|break.*rules/i.test(q)) kinds.splice(0,kinds.length,'access')
-  if(/security (issues|alerts|findings|problems)/i.test(q)) kinds.splice(0,kinds.length,'code','dependency','access','branch','secret','analysis')
+
+  if(/security (issues|alerts|findings|problems)/i.test(q)) kinds.splice(0,kinds.length,'code','dependency','branch','secret','analysis')
   if(/\bsyntax\b/i.test(q))kinds.splice(0,kinds.length,'syntax')
   if(/\bsarif\b/i.test(q))kinds.splice(0,kinds.length,'analysis')
   if(/\b(credential|credentials|secrets?|leaked|tokens?)\b/i.test(q))kinds.splice(0,kinds.length,'secret')
@@ -176,7 +176,7 @@ export function retrieve(q,reports,notes=[],focus=null) {
       const refs=scoped.flatMap(r=>kinds.filter(k=>r.checks[k]?.state==='ok').map(k=>({title:r.repo+' · '+sources[k],type:'coverage',text:r.checks[k].note})))
       if(refs.length)return result(`No matching finding in the checked data. ${refs[0].title} — ${refs[0].text} [1]`,refs.slice(0,4),'coverage')
     }
-    return result('I couldn’t find supporting evidence. Try a repository, a workflow, a package name or a role from your test results.',[],'unknown')
+    return result('I couldn’t find supporting evidence. Try a repository, a workflow, a package name or a test failure.',[],'unknown')
   }
   const i=top.item, advice=guide(i)
   const prefix=(i.stale?'Last known result, refresh failed. ':'')+(intent==='prioritize'?'Start with ':'')

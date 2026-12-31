@@ -9,7 +9,6 @@ A student maintaining multiple projects needs to answer three questions each day
 | Milestone | Decision | Acceptance check |
 | --- | --- | --- |
 | Collect evidence | Read GitHub REST metadata and existing alert feeds on demand | Empty, denied, missing and partial reads stay distinguishable |
-| Apply policy | Compare observed and expected access decisions | Unexpected grant and denial produce distinct findings |
 | Rank changes | Use stable per-repository keys, severity and time | An identical refresh creates no new alert |
 | Answer questions | Retrieve relevant facts and guides, then generate a short cited answer locally | Changing a retrieved fact changes the answer without retraining |
 | Deploy | Bundle the UI and a small authenticated server API. Keep the watcher separate | No server credentials in the client bundle |
@@ -20,7 +19,7 @@ A student maintaining multiple projects needs to answer three questions each day
 ```mermaid
 flowchart TD
     A[GitHub read APIs] --> D[Normalize evidence]
-    B[Role tests and reports] --> D
+    B[Runtime logs and reports] --> D
     D --> E{Source complete?}
     E -->|Yes| F[Rank findings]
     E -->|No| G[Label gaps and stale items]
@@ -64,9 +63,8 @@ The monitor runs a bounded loop. It chooses authorized tools, checks independent
 | Source | Acorn, JSON.parse, TypeScript AST checks on JS/JSX/TS/TSX, and Lezer syntax checks on Java, Python and C++ | Opt-in. A batch reads up to 180 new blobs, at most 240 KB each and 4 MB total. Three concurrent reads and a soft 39-second batch deadline. No project execution or full type checking |
 | Runtime evidence | Imported log groups, existing npm v2 reports and test failures. Correlate a Clerk startup exception with a matching Vite guard in the same repository | Check commit and deployment manually. The app does not run remote code or access a Render account. Logs are always partial evidence |
 | Issue | Open issue with the bug label gets Low priority. An additional critical label raises it to Critical | Reported behavior requires verification. Pull requests are excluded |
-| Role test | Expected deny with observed allow gets High. Expected allow with observed deny gets Medium | Test coverage, validity and freshness depend on the supplied test suite |
 
-Severity is a triage choice. A high-priority build failure may come from a test or infrastructure error. Matching results on a handful of roles cannot establish universal enforcement. Role evidence remains fixed across GitHub refreshes until replaced. Keys use a source, repository and stable issue number, workflow ID, branch marker or role/action pair.
+Severity is a triage choice. A high-priority build failure may come from a test or infrastructure error.
 
 The client requests 100 records per page and stops after four pages per feed or three for repository lookup. It checks the pagination origin, path and filters. A truncated window, inconsistent total or failed next page marks the result partial. A client-scoped cache holds at most 128 normalized responses and uses ETags for conditional reads. Prior results absent from incomplete responses stay visible as stale entries. A complete window can establish only that a previous item is no longer listed.
 
@@ -76,7 +74,7 @@ A review supports 12 repositories. The UI shows findings in batches of 40. The i
 
 ## Retrieval and generation
 
-1. **Question routing** uses a small multinomial Naive Bayes model trained in memory from intent examples. Repository, priority and topic filters narrow the candidate set. Explicit permission questions favor role evidence over Git branch settings.
+1. **Question routing** uses a small multinomial Naive Bayes model trained in memory from intent examples. Repository, priority and topic filters narrow the candidate set.
 2. **Retrieval** combines BM25 rank with cosine similarity over eight hand-defined topic vectors. There is no embedding API. The lexical scorer uses BM25 with k1 of 1.5 and b of 0.75 over finding records, source vocabulary and overlapping notes. A note chunk holds up to 660 characters with a 100-character overlap. Specific priority questions can select the highest-severity result directly.
 3. **Augmentation** pairs the result with a source-specific review guide. Source buttons expose the retrieved text. Unavailable evidence produces a coverage explanation. Aggregate counts are computed programmatically.
 4. **Generation** uses a tiny recurrent network with 48 hidden units and 9,072 parameters. Its inputs describe intent, source, severity and freshness. Each step predicts the next word or placeholder from those features, the previous token and recurrent state. The decoder stops at an end token. A validator checks the required slots and citations. A final copy operation inserts the repository, title, evidence and guidance verbatim.
@@ -148,6 +146,5 @@ GitHub can delay scheduled runs or disable them on inactive public repositories.
 - [Grok 4.3 pricing](https://docs.grok.com/developers/models/grok-4.3) and the [Responses API quickstart](https://docs.grok.com/developers/quickstart) informed the manual opt-in integration.
 - [GitHub cross-origin access](https://docs.github.com/en/rest/using-the-rest-api/using-cors-and-jsonp-to-make-cross-origin-requests) and [REST rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) informed the direct GitHub reads and polling intervals.
 - [Workflow runs](https://docs.github.com/en/rest/actions/workflow-runs), [branch metadata](https://docs.github.com/en/rest/branches/branches), [Dependabot alerts](https://docs.github.com/en/rest/dependabot/alerts) and [code scanning alerts](https://docs.github.com/en/rest/code-scanning/code-scanning) define the data contracts.
-- [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) informed the explicit expected and observed permission checks.
 - [RAG stages](https://www.elastic.co/what-is/retrieval-augmented-generation), [Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api), [Ollama chat API](https://docs.ollama.com/api/chat) and [Qwen model sizes](https://ollama.com/library/qwen2.5) informed retrieval and local inference choices.
 - [Browser notifications](https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API), [Actions notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs), [scheduling](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) and [runner billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) describe operational limits.

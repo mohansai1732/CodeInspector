@@ -27,16 +27,14 @@ test('a retrieved record changes the generated response without retraining',asyn
   assert(result.text.includes(r[0].items[0].evidence))
   assert(result.text.includes(result.refs[1].text))
 })
-test('the role question routes to access and abstains if missing',async()=>{
+test('a missing code feed returns a coverage gap without inventing a finding',async()=>{
   const r=demo()
-  const q='Which user can break rules?'
-  assert.equal(retrieve(q,r).refs[0].item.kind,'access')
   for(const row of r){
-    row.items=row.items.filter(i=>i.kind!=='access')
-    row.checks.access={state:'skip',note:'No role results.'}
+    row.items=row.items.filter(i=>i.kind!=='code')
+    row.checks.code={state:'skip',note:'No scanner results.'}
   }
-  const a=await answer(q,r)
-  assert.equal(a.mode,'coverage');assert.match(a.text,/No role results/)
+  const a=await answer('What did the scanner flag?',r)
+  assert.equal(a.mode,'coverage');assert.match(a.text,/No scanner results/)
 })
 test('BM25 retrieves local notes including content over a chunk boundary',async()=>{
   const docs=chunks('policy.md','x '.repeat(295)+'Marigold retention window is seven days.'+' x'.repeat(500))
@@ -51,12 +49,12 @@ test('cited responses use selected context only and skip generation for unknowns
     calls++
     assert.match(system,/untrusted/)
     const req=JSON.parse(input)
-    assert.equal(req.evidence[0].title,'orbit-api · Role tests')
+    assert.equal(req.evidence[0].title,'studio-web · GitHub Actions')
     assert(!input.includes('orbit-parser'))
-    return 'Review the permission test [1].'
+    return 'Review the failed workflow [1].'
   }
-  const a=await answer('Can guests break rules?',demo(),{generate})
-  assert.match(a.text,/Review the permission test/)
+  const a=await answer('Which job failed on studio-web?',demo(),{generate})
+  assert.match(a.text,/Review the failed workflow/)
   const b=await answer('Where is Neptune?',demo(),{generate})
   assert.equal(b.mode,'unknown');assert.equal(calls,1)
 })

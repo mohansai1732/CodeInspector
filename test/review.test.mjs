@@ -4,7 +4,7 @@ import {readFile,mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {execFileSync,spawnSync} from 'node:child_process'
-import {parseTarget,applyTests,allItems,compare,preserve,importSnapshot,snapshot,evidenceURL,validRepo,levels,count} from '../web/core.js'
+import {parseTarget,allItems,compare,preserve,importSnapshot,snapshot,evidenceURL,validRepo,levels,count} from '../web/core.js'
 import {demo} from '../web/demo.js'
 import {github,review,buildResult,branchResult} from '../web/github.js'
 import {gateStatus} from '../cli.mjs'
@@ -36,10 +36,10 @@ function adapter(opts={}){
   })
   return {client,calls}
 }
-test('demo exercises every source with eight ranked items',()=>{
+test('demo ranks seven findings without manual role data',()=>{
   const rows=allItems(demo())
-  assert.deepEqual(levels.map(l=>count(rows,l)),[1,2,3,2])
-  assert.equal(new Set(rows.map(r=>r.kind)).size,6)
+  assert.deepEqual(levels.map(l=>count(rows,l)),[1,1,3,2])
+  assert.equal(new Set(rows.map(r=>r.kind)).size,5)
   assert.equal(rows[0].level,'Critical')
 })
 test('only valid owner/name and github.com URLs resolve',()=>{
@@ -113,19 +113,15 @@ test('a successful newer workflow supersedes an older failure',()=>{
   assert.equal(buildResult(repo,{workflow_runs:[{...ok,conclusion:null}]},'main').partial,true)
   assert.throws(()=>branchResult(repo,{},'main'))
 })
-test('permission tests detect unexpected grants and unexpected denials',()=>{
-  const r=demo()[0]
-  const data={repo:r.repo,tests:[
-    {role:'Guest',action:'edit account',expected:'deny',actual:'allow'},
-    {role:'Member',action:'edit account',expected:'allow',actual:'deny'},
-    {role:'Owner',action:'edit account',expected:'allow',actual:'allow'}
-  ]}
-  const result=applyTests(r,data)
-  assert.deepEqual(result.items.filter(i=>i.kind==='access').map(i=>i.level),['High','Medium'])
-  assert.throws(()=>applyTests(r,{...data,repo:'wrong/test'}))
-  assert.throws(()=>applyTests(r,{...data,tests:[...data.tests,...data.tests]}))
-  assert.throws(()=>applyTests(r,{...data,tests:[{...data.tests[0],actual:true}]}))
-  assert.throws(()=>applyTests(r,{...data,tests:[]}))
+test('old reports remain readable without retired role checks or their findings',()=>{
+  const exported=snapshot(demo())
+  const r=exported.reports[0]
+  r.items.push({...r.items[0],kind:'access',title:'Obsolete'})
+  r.checks.access={state:'skip',note:'Obsolete'}
+  const restored=importSnapshot(exported)
+  assert.equal(allItems(restored).length,7)
+  assert(!JSON.stringify(restored).includes('Obsolete'))
+  assert.equal(restored[0].checks.access,undefined)
 })
 test('no repeated alert for identical evidence, but detect new, changed and cleared items',()=>{
   const a=demo(100000000), b=demo(100000000)
@@ -140,7 +136,7 @@ test('import drops external URLs and rejects invalid kinds and duplicate IDs',()
   s.reports[0].items[0].url='https://invalid.test'
   const r=importSnapshot(s)
   assert(!JSON.stringify(r).includes('invalid.test'))
-  assert.equal(allItems(r).length,8)
+  assert.equal(allItems(r).length,7)
   s.reports[0].items[0].kind='__proto__'
   assert.throws(()=>importSnapshot(s))
   const t=snapshot(demo())
@@ -154,8 +150,8 @@ test('CLI exports a private snapshot and can read it back without GitHub',async(
     const path=join(dir,'example.json')
     execFileSync(process.execPath,['cli.mjs','--demo','--out',path])
     assert.equal(importSnapshot(JSON.parse(await readFile(path))).length,3)
-    const out=execFileSync(process.execPath,['cli.mjs','--input',path,'--ask','Who can break the rules?'],{encoding:'utf8'})
-    assert.match(out,/Expected deny, observed allow/)
+    const out=execFileSync(process.execPath,['cli.mjs','--input',path,'--ask','Which package needs attention?'],{encoding:'utf8'})
+    assert.match(out,/orbit-parser/)
     const gate=spawnSync(process.execPath,['cli.mjs','--input',path,'--gate'],{encoding:'utf8'})
     assert.equal(gate.status,1);assert(!gate.stdout.includes('orbit-api'))
     assert.equal(spawnSync(process.execPath,['cli.mjs','--demo','--out',path]).status,2)

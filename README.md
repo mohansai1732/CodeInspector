@@ -4,13 +4,13 @@
 
 [Live dashboard](https://codeinspector-7za3.onrender.com) · [Firebase, GitHub App, email and Render setup](docs/SETUP.md) · [Environment template](.env.example) · [Design and evaluation](docs/DESIGN.md)
 
-CodeInspector collects existing GitHub alerts and CI results, compares permission test outcomes, and answers questions with links to evidence. Sign in to monitor selected personal repositories and receive email at your verified address. The demo, local retrieval and explanations work without a paid model.
+CodeInspector collects existing GitHub alerts and CI results, parses supported source files, and answers questions with links to evidence. Sign in to monitor selected personal repositories and receive email at your verified address. The demo, local retrieval and explanations work without a paid model.
 
 ## Try it
 
-- **Demo** — Choose **Try demo** on the landing page, then **Review all**. Ask “What should I fix first?” and expand the sources. **Check coverage** shows what could be read.
+- **Demo** — Open the [sample dashboard](https://codeinspector-7za3.onrender.com/#demo). Ask “What should I fix first?” and expand the sources. **Check coverage** shows what could be read.
 - **Public projects** — Choose [Review a public repository](https://codeinspector-7za3.onrender.com/#public) for a temporary review in the current tab. A GitHub username or repository URL is enough for public results.
-- **Personal workspace** — Once the [owner configuration](docs/SETUP.md) is complete, sign up and choose **Add repository → Connect GitHub**. Grant access in GitHub and return to finish authorization. Select up to 12 personal repositories, enable **Check source files** and choose **Save & review**. For email notifications, enable **Critical email alerts** in **Profile** and verify your address there. A personal access token is unnecessary for this flow.
+- **Personal dashboard** — After [owner configuration](docs/SETUP.md), sign in and click **Add repository**. The picker opens over the dashboard. For the first connection, click **Choose repositories on GitHub**, grant access and return to **Continue after installation**. Select up to 12 repositories. Configure source checks and push reviews for the selection. **Save selection** updates the list. **Save & review** also displays findings below it. Find past summaries in **Review history** and enable critical email alerts in **Profile**. Only alerts require a verified email.
 
 ## Test a deployment log
 
@@ -49,7 +49,7 @@ Open [the local dashboard](http://127.0.0.1:8787/). Windows PowerShell users can
 
 ## Technology
 
-React and Vite provide the landing page, account flow and repository picker. The report dashboard uses JavaScript modules. Node.js serves the dashboard and APIs. Firebase Authentication verifies users and Firebase Admin stores account preferences and 25 recent review summaries in Firestore. GitHub App installation tokens authorize repository reads. Acorn, the TypeScript compiler API, JSON.parse and Lezer parse supported source files. Resend delivers mail over HTTPS. Local hybrid retrieval combines BM25 with cosine similarity over hand-defined topics to retrieve notes, findings and review guidance for the answer engine.
+React and Vite provide the dashboard, sign-in form and repository dialog. The report dashboard uses JavaScript modules. Node.js serves the dashboard and APIs. Firebase Authentication verifies users and Firebase Admin stores account preferences and 25 recent review summaries in Firestore. GitHub App installation tokens authorize repository reads. Acorn, the TypeScript compiler API, JSON.parse and Lezer parse supported source files. Resend delivers mail over HTTPS. Local hybrid retrieval combines BM25 with cosine similarity over hand-defined topics to retrieve notes, findings and review guidance for the answer engine.
 
 ## AI and cost controls
 
@@ -64,7 +64,7 @@ React and Vite provide the landing page, account flow and repository picker. The
 | Mode | When it runs | Default local limit |
 | --- | --- | --- |
 | Gemini 3.5 Flash-Lite | Routine explanations, CI results, branch settings and issue summaries | 12 per minute, 440 per day |
-| Gemini 3.8 Flash | Any critical group or high-priority credential, scanner, dependency or excess-permission finding | 4 per minute, 16 per day |
+| Gemini 3.8 Flash | Any critical group or high-priority credential, scanner or dependency finding | 4 per minute, 16 per day |
 | Grok 4.3 | Explicit manual reviews only | 1 per minute, 3 per day |
 | Built-in RNN, local guides and search | No key, manual local selection, unavailable provider, quota error or rejected output | No cloud request needed |
 
@@ -84,20 +84,18 @@ Enter a username, `owner/repo` or GitHub repository URL. The picker lists up to 
 | Authorized GitHub | Existing Dependabot, code scanning and secret scanning alerts where available. Requests hidden secret values. |
 | Test or lint JSON | Failed Jest or Vitest assertions, failed suites, ESLint errors and warnings |
 | SARIF 2.1.0 | Existing tool results with rule IDs and local file references when supplied |
-| Role tests | Expected and observed allow or deny decisions for each role and action |
 | Notes | Local text or Markdown passages used for retrieval, with expandable citations |
 
 For a temporary review on a trusted local copy, you can also use a short-lived [fine-grained token](https://github.com/settings/personal-access-tokens/new) restricted to the selected repositories. Grant only the read permissions needed for your checks, such as Actions, Contents, Issues, Checks where available, Dependabot alerts, Code scanning alerts and Secret scanning alerts. Feature and token support vary. Open **Include security alerts or private repositories** in a trusted copy of the dashboard. Enter the GitHub token there only. The tab sends it directly to GitHub. Reload or choose **Settings → Disconnect & clear** to drop the session. Revoke unused credentials in GitHub.
 
 ## Try the demo
 
-1. In **Demo data**, ask “What should I fix first?” and “Can guests break any rules?” Expand the citations.
+1. In the sample dashboard, ask “What should I fix first?” and “Which job failed?” Expand the citations.
 2. Add `examples/policy.md` through **Ask agent → Add notes**. Ask “What is the Marigold retention window?” This demonstrates local retrieval.
-3. Use **Import data → ESLint, Jest, Vitest or SARIF** and open `examples/tests.json`. One sample failure should appear. Import `examples/review.sarif` for the same project to see a separate scanner result. In demo mode the first file starts a new local workspace.
-4. To try the role comparison in demo mode, reload and open **Repositories → Role tests** for orbit-api. Import `examples/role-tests.json` or enter your own observed decisions. See `examples/role-runner.mjs` for a small local example.
-5. Use **Export report** before reloading. The file can contain project names, issue titles and alert references. Keep it private. Notes, tokens, chat and local review flags stay out of the export.
+3. Use **Add logs** and open `examples/tests.json`. One sample failure should appear. Import `examples/review.sarif` for the same project to see a separate scanner result. In demo mode the first file starts a new local workspace.
+4. Use **Export report** before reloading. The file can contain project names, issue titles and alert references. Keep it private. Notes, tokens, chat and local review flags stay out of the export.
 
-Test and lint files replace earlier test and lint results for that project. SARIF and role imports each have separate slots. Import fresh results after changing the project. Use the underlying tools for full logs and suppressed results.
+Test and lint files replace earlier test and lint results for that project. SARIF has its own slot. Import fresh results after changing the project. Use the underlying tools for full logs and suppressed results.
 
 ## Terminal and notifications
 
@@ -133,4 +131,4 @@ Run `npm run verify` to run the tests, retrieval evaluation and worker build tog
 
 ## Deployment
 
-Render runs the Node service using [render.yaml](render.yaml). The separate worker preview is for the dashboard demo and has no personal account backend. The hosted Node service starts in demo mode until the owner sets up Firebase. Never use a shared personal GitHub token. Hosted Grok and Ollama are disabled. See [setup and troubleshooting](docs/SETUP.md).
+Render runs the Node service using [render.yaml](render.yaml). The separate worker preview is for the dashboard demo and has no personal account backend. The hosted Node service opens sign-in by default and goes straight to the dashboard for active sessions. Never use a shared personal GitHub token. Hosted Grok and Ollama are disabled. See [setup and troubleshooting](docs/SETUP.md).

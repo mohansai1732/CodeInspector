@@ -1,4 +1,4 @@
-import {applyTests,report,check,rank} from './core.js'
+import {report,check,rank} from './core.js'
 import {dependencyResult,codeResult,buildResult,bugResult,branchResult} from './github.js'
 
 // Fictional records exercise exactly the same normalization and rule engine as the live adapter.
@@ -19,14 +19,11 @@ export function demo(now=Date.now()){
     }
     r.checks.ci=check('ok','Sample commit checks · no failures')
     r.checks.secret=check('ok','No open sample credential alerts')
-    const tests=options.tests||[{role:'Guest',action:'edit settings',expected:'deny',actual:'deny'}]
-    const reviewed=applyTests(r,{repo,tests,at:ago(26)})
-    reviewed.items.sort(rank)
-    return reviewed
+    r.items.sort(rank)
+    return r
   }
   const api=sample('orbit-api','TypeScript',{
     deps:[{number:18,state:'open',dependency:{package:{name:'orbit-parser'}},security_advisory:{severity:'critical',ghsa_id:'Sample advisory',summary:'The installed parser version is covered by a dependency advisory'},security_vulnerability:{first_patched_version:{identifier:'4.2.1'}},created_at:ago(12)}],
-    tests:[{role:'Guest',action:'edit team settings',expected:'deny',actual:'allow'},{role:'Member',action:'read team settings',expected:'allow',actual:'allow'}],
     bugs:[{number:36,title:'Expired sessions show a blank page',state:'open',created_at:ago(1320)}]
   })
   const web=sample('studio-web','JavaScript',{

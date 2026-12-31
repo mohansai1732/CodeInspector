@@ -3,11 +3,11 @@ import {guideFor} from './core.js'
 const categoryByKind={
   runtime:'workflow_failure',syntax:'compile_failure',analysis:'scanner_alert',secret:'credential_alert',code:'scanner_alert',dependency:'dependency_alert',
   branch:'unprotected_branch',build:'workflow_failure',ci:'failed_check',
-  access:'permission_mismatch',bug:'bug_report',diagnostic:'test_or_lint_failure'
+  bug:'bug_report',diagnostic:'test_or_lint_failure'
 }
 export function fingerprint(i){
   if(i.kind==='runtime'&&i.key?.startsWith('summary')||i.kind==='diagnostic'&&i.key?.startsWith('npm-'))return 'dependency_alert'
-  if(i.kind==='access')return i.level==='High'?'excess_permission':'unexpected_denial'
+
   if(i.kind==='dependency' && /first patched version/i.test(i.evidence))return 'dependency_patch_available'
   if(i.kind==='build'&&i.key==='coverage')return 'missing_workflow'
   if(i.kind==='ci'||i.kind==='diagnostic'){

@@ -1,7 +1,7 @@
 // The review engine works on evidence only. It never requests or executes project code.
 export const levels = ['Critical','High','Medium','Low']
 export const sources = {
-  access:'Role tests', dependency:'Dependabot', code:'Code scanning',
+  dependency:'Dependabot', code:'Code scanning',
   secret:'Secret scanning', build:'GitHub Actions', ci:'Commit checks', branch:'Branch rules', bug:'Bug reports', diagnostic:'Test & lint reports', analysis:'SARIF reports',syntax:'Source checks',runtime:'Build & runtime logs'
 }
 export const guides = {
@@ -21,11 +21,6 @@ export const guides = {
     title:'Verify this local result',
     text:'Open the original test or lint report. Reproduce the failure, fix the relevant behavior and import an updated report after rerunning the same check.',
     url:'https://jestjs.io/docs/cli'
-  },
-  access: {
-    title:'Verify permissions on the server',
-    text:'Check the server-side permission for this role and action. Deny access unless a policy grants it. Add a regression test for both allowed and denied users, then rerun the suite.',
-    url:'https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html'
   },
   dependency:{
     title:'Review a dependency update',
@@ -89,25 +84,6 @@ export function evidenceURL(item){
   return path && item.ref ? `${root}/${path}/${item.ref}` : null
 }
 
-// The test runner supplies BOTH the intended and observed decisions. No live requests.
-export function applyTests(r,data) {
-  if(!data || data.repo!==r.repo || !Array.isArray(data.tests) || !data.tests.length || data.tests.length>500)
-    throw new Error('Choose a JSON file with a matching repo and 1–500 test results.')
-  const seen=new Set(), items=[]
-  for(const row of data.tests) {
-    if(!row || !['role','action'].every(k=>typeof row[k]==='string' && clean(row[k],90)===row[k] && row[k].length) ||
-       !['expected','actual'].every(k=>['allow','deny'].includes(row[k]))) throw new Error('Each test needs a role, action, expected and actual. Decisions must be allow or deny.')
-    const {role,action,expected,actual}=row, key=JSON.stringify([role,action])
-    if(seen.has(key)) throw new Error('Use a unique role and action for each test.')
-    seen.add(key)
-    if(expected===actual) continue
-    const over=actual==='allow'
-    items.push(finding(r.repo,'access',key,over?'High':'Medium',`${role} ${over?'can':'cannot'} ${action}`,
-      `Test result for ${role} → ${action}. Expected ${expected}, observed ${actual}. ${over?'The test recorded excess access.':'The test recorded an unexpected denial.'} Verify the test setup before drawing conclusions.`,data.at))
-  }
-  const note=`${data.tests.length} supplied test${data.tests.length===1?'':'s'} · ${items.length} mismatch${items.length===1?'':'es'}`
-  return {...r,items:[...r.items.filter(i=>i.kind!=='access'),...items],checks:{...r.checks,access:check('ok',note)}}
-}
 export function compare(before,after) {
   const prev=new Map(allItems(before).map(i=>[i.id,i])), next=new Map(allItems(after).map(i=>[i.id,i]))
   const added=[],cleared=[],unknown=[]
@@ -148,7 +124,8 @@ export function importSnapshot(data){
       if(c && ['ok','partial','error','skip'].includes(c.state)) r.checks[k]=check(c.state,c.note)
       else r.checks[k]=check('skip','No evidence in this file.')
     }
-    r.items=raw.items.map(i=>{
+    // Older snapshots may include retired role comparisons.
+    r.items=raw.items.filter(i=>i?.kind!=='access').map(i=>{
       if(!i || typeof i.title!=='string'||typeof i.evidence!=='string') throw new Error('Invalid report entry.')
       const item=finding(r.repo,i.kind,i.key,i.level,i.title,i.evidence,i.at,i.ref)
       if(ids.has(item.id)) throw new Error('Duplicate finding.')

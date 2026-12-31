@@ -9,13 +9,13 @@ import {createAI} from './lib/ai.mjs'
 import {profile,localBrief} from './web/brief.js'
 import {parseResults,withDiagnostics,standaloneReport} from './web/diagnostics.js'
 import {github,review,pollMinutes} from './web/github.js'
-import {applyTests,allItems,snapshot,compare,importSnapshot,preserve,validRepo,levels} from './web/core.js'
+import {allItems,snapshot,compare,importSnapshot,preserve,validRepo,levels} from './web/core.js'
 import {answer,chunks} from './web/agent.js'
 import {demo} from './web/demo.js'
 const help=`CodeInspector · Node 22+
 node cli.mjs owner/repo [owner/repo ...] [--watch] [--out report.private.json]
 node cli.mjs --demo --ask "What should I fix first?"
-node cli.mjs --input report.private.json --tests roles.json --notes policy.md
+node cli.mjs --input report.private.json --notes policy.md
 node cli.mjs --diagnostics tests.json --project local/project --ai gemini
 --ai gemini uses severity-based routing. --ai grok requires explicit opt-in and may cost money.
 Optional: GH_TOKEN in the environment enables private metadata and existing security alerts.
@@ -40,7 +40,7 @@ export function gateStatus(reports,errors=[]){
 export async function main(args){
   const {values:o,positionals:names}=parseArgs({args,allowPositionals:true,options:{
     help:{type:'boolean'},watch:{type:'boolean'},demo:{type:'boolean'},public:{type:'boolean'},gate:{type:'boolean'},
-    ai:{type:'string'},project:{type:'string'},diagnostics:{type:'string'},input:{type:'string'},out:{type:'string'},ask:{type:'string'},tests:{type:'string'},notes:{type:'string'}
+    ai:{type:'string'},project:{type:'string'},diagnostics:{type:'string'},input:{type:'string'},out:{type:'string'},ask:{type:'string'},notes:{type:'string'}
   }})
   const config=settings()
   const service=createAI(config)
@@ -71,11 +71,6 @@ export async function main(args){
       if(!repo||!current.some(r=>r.repo===repo))throw Error('Specify a matching --project owner/repo for this test report.')
       const d=parseResults(repo,await readJSON(o.diagnostics))
       current=current.map(r=>r.repo===repo?withDiagnostics(r,d):r)
-    }
-    if(o.tests){
-      const tests=await readJSON(o.tests)
-      if(!current.some(r=>r.repo===tests.repo))throw Error('Test results need a matching repository.')
-      current=current.map(r=>r.repo===tests.repo?applyTests(r,tests):r)
     }
     const delta=compare(previous,current)
     const reports=preserve(previous,current)

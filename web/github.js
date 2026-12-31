@@ -1,5 +1,5 @@
 import {withDiagnostics} from './diagnostics.js'
-import {validRepo,parseTarget,clean,iso,check,report,finding,rank,levels,applyTests} from './core.js'
+import {validRepo,parseTarget,clean,iso,check,report,finding,rank,levels} from './core.js'
 
 const origin='https://api.github.com'
 const maxPages=4
@@ -133,7 +133,7 @@ export function github(token='',request=globalThis.fetch) {
     if(!repos.length)throw Error('No matching project in the latest 300 accessible repositories. Try owner/repository.')
     return repos
   }
-  async function scan(name,onStep=()=>{},tests=null) {
+  async function scan(name,onStep=()=>{}) {
     if(!validRepo(name))throw Error('Use owner/repository.')
     const root='/repos/'+name
     onStep(name,'Repository')
@@ -162,8 +162,6 @@ export function github(token='',request=globalThis.fetch) {
       await read('code','/code-scanning/alerts?state=open&per_page=100',codeResult)
       await read('secret','/secret-scanning/alerts?state=open&hide_secret=true&per_page=100',secretResult)
     }else for(const k of ['dependency','code','secret'])r.checks[k]=check('skip','Requires an authorized read-only GitHub connection.')
-    r.checks.access=check('skip','Import expected and observed permissions from your test suite.')
-    if(tests)r=applyTests(r,tests)
     r.items.sort(rank)
     return r
   }
@@ -243,11 +241,11 @@ export function codeResult(name,data) {
   })
   return {items,note:items.length+' open scanner alert'+(items.length===1?'':'s')}
 }
-export async function review(api,names,{progress,tests={},previous=[],diagnostics={}}={}) {
+export async function review(api,names,{progress,previous=[],diagnostics={}}={}) {
   if(!Array.isArray(names)||!names.length||names.length>12) throw new Error('Select 1–12 repositories.')
   const reports=[], errors=[]
   for(const repo of [...new Set(names)]) {
-    try {reports.push(withDiagnostics(await api.scan(repo,progress,tests[repo]),diagnostics[repo]))}
+    try {reports.push(withDiagnostics(await api.scan(repo,progress),diagnostics[repo]))}
     catch(e){
       errors.push({repo,message:clean(e.message)})
       const old=previous.find(r=>r.repo===repo)

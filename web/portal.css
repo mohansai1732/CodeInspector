@@ -1,77 +1,17 @@
 @font-face{font-family:Jakarta;src:url(./jakarta.woff2) format("woff2");font-weight:200 800;font-display:swap}
-#portal{font-family:Jakarta,system-ui,sans-serif;background:#fcfdfa;color:#132f27;min-height:100vh;overflow:clip;--green:#086c4d;--edge:#dce6df}
-#portal svg:not(.land){width:18px;height:18px;flex:none;vertical-align:middle}
+#portal svg{width:18px;height:18px;flex:none;vertical-align:middle}
 #portal p{color:#556760;line-height:1.7}
-#portal .wide{width:min(90%,1160px);margin:auto}
-#portal .across,#portal .flex,#portal .brand,#portal .btn4,#portal .accent,#portal .navlinks,#portal .eyebrow{display:flex;align-items:center;gap:11px}
+#portal .across,#portal .flex,#portal .brand,#portal .btn4,#portal .accent{display:flex;align-items:center;gap:11px}
 #portal .across{justify-content:space-between}
-#portal .topbar{border-bottom:1px solid var(--edge);background:white}
-#portal .topbar>.wide{min-height:80px}
-#portal .brand{font-size:22px;font-weight:800;letter-spacing:-1px;gap:8px}
+#portal .brand{font-size:20px;font-weight:800;letter-spacing:-1px;gap:8px}
 .brand img{width:34px}
-#portal .navlinks{gap:30px;color:#486159;font-size:14px;font-weight:600}
-#portal .navlinks svg{width:13px;height:13px}
-#portal .btn4,#portal .textBtn{font-weight:700;font-size:14px;line-height:1.4;letter-spacing:-.015em;padding:12px 18px;border-radius:10px}
+#portal .btn4{font-weight:700;font-size:14px;line-height:1.4;letter-spacing:-.015em;padding:12px 18px;border-radius:10px}
 #portal .btn4{display:inline-flex;justify-content:center;border:1px solid #d3dfd8;box-shadow:0 2px 3px #11292206;background:#fff;transition:background .16s,border .16s}
-#portal .btn4:hover,#portal .textBtn:hover{background:#ecf6ef;border-color:#b3cabb}
+#portal .btn4:hover{background:#ecf6ef;border-color:#b3cabb}
 #portal .btn4.dark{background:#096749;color:white;border-color:#055e40;box-shadow:0 3px 5px #07322412}
 #portal .btn4.dark:hover{background:#094932}
 #portal .accent{display:inline-flex;color:var(--green);font-size:14px;gap:6px;font-weight:700}
-#portal .accent:hover,#portal .navlinks a:hover,.foot>a:hover{color:#078758;text-decoration:underline;text-underline-offset:4px}
-#portal .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.115em;color:var(--green);font-weight:800}
-.landingIntro,.process{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3%;padding:76px 0 86px}
-.pitch{position:relative;z-index:1}
-.pitch h1{font-size:clamp(46px,5.05vw,68px);letter-spacing:-.066em;line-height:1.09;margin:22px 0;white-space:nowrap;font-weight:770}
-.pitch h1 span{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em;color:#077552;font-style:italic;font-size:1.09em}
-#portal .pitch>p{max-width:475px;font-size:17.5px}
-#portal .ctas{margin:32px 0 20px;gap:14px}
-#portal .ctas .btn4{padding:16px 23px;font-size:15px}
-#portal .pitch small{font-size:12.5px;gap:7px;font-weight:550}
-#portal .pitch small svg{color:var(--green)}
-.pitch i{margin:0 2px}
-.visual,.authBack{position:relative;display:grid;place-items:center;isolation:isolate}
-.visual{min-height:438px}
-.land{position:absolute;width:124%;left:50%;top:50%;transform:translate(-50%,-50%);z-index:-1;pointer-events:none}
-.specimen,.float4{background:white;border:1px solid #d9e9df;box-shadow:0 25px 55px -15px #03391d26,0 4px 15px #15462c08;border-radius:19px}
-.specimen{width:min(85%,438px);overflow:hidden}
-.filehead,.padtabs{padding:18px 23px;font-size:14px;font-weight:700}
-.muted{color:#92a49b}
-#portal .tag{background:#ecf7ef;color:#276046;font-size:11px;padding:5px 9px;border-radius:6px}
-.codepane{background:#102b25;color:#ecfaf4;padding:15px 0;font:13px/2 ui-monospace,Consolas,monospace}
-.filename{padding:0 21px 8px;color:#bee0d1;font-size:12px}
-.filename i{font-style:normal;color:#9cbbad}
-.code{white-space:pre}
-.code b{display:inline-block;color:#9bb7a9;font-weight:400;width:48px;text-align:right;padding-right:19px}
-.code em{color:#90dccc;font-style:normal}
-.code span{color:#ffda98}
-.code.highlight{background:#ffee9517;box-shadow:inset 3px 0 #e7b255}
-.padtabs{padding-top:0;padding-bottom:26px}
-.tabs{display:flex;gap:23px;font-size:13px;border-bottom:1px solid var(--edge);color:#687970}
-.tabs button{padding:15px 0 12px;border-bottom:2px solid transparent}
-.tabs button[aria-pressed=true]{border-color:#09805b;color:var(--green)}
-.finding4,.float4,.step,.setting{display:flex;gap:12px}
-.finding4{padding-top:20px;font-size:14px;line-height:1.45;min-height:94px}
-.finding4 p{font-size:13px;font-weight:500;margin-top:4px}
-.warn4,.seal,.picon{flex:none;background:#fff1da;color:#ac590d;height:34px;width:34px;border-radius:10px;display:grid;place-items:center}
-.float4{position:absolute;right:0;bottom:-14px;border-radius:14px;padding:14px 18px;align-items:center;font-size:14px}
-.seal,.picon{background:#e0f5e8;color:#086749}
-.seal{border-radius:50%}
-.float4 small,.workspace4 small{display:block;margin-top:3px;font-size:12px}
-#features{background:#f2f7f2;border-block:1px solid var(--edge)}
-.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:7%;padding:55px 0}
-.picon{width:44px;height:44px;background:#def0e4}
-#portal .picon svg{width:23px;height:23px}
-#portal h3{margin:17px 0 9px;font-size:19px}
-.trio p,.process p,.box4 p{font-size:15px}
-.process{padding:95px 0}
-.process h2{font-size:42px;line-height:1.13;letter-spacing:-.055em;margin:15px 0 26px}
-.step{gap:22px;padding:20px 0}
-.step+.step,.foot{border-top:1px solid var(--edge)}
-#portal .step h3{margin-top:0}
-.step b{color:#13805e;font:17px/1.5 monospace}
-.foot{padding:28px 0 38px;font-size:14px}
-.authBack{min-height:calc(100vh - 81px);padding:38px 0}
-.authBack .land{width:min(970px,140vw)}
+#portal .accent:hover{color:#078758;text-decoration:underline;text-underline-offset:4px}
 .box4{background:white;padding:32px;border:1px solid var(--edge);border-radius:18px;box-shadow:0 4px 15px #13372305;margin-bottom:20px}
 .authCard{width:min(92%,450px);box-shadow:0 16px 55px #15362412}
 .authCard h1{font-size:29px;margin:24px 0 8px}
@@ -80,41 +20,154 @@
 #portal input:not([type=checkbox]),#paste-log{width:100%;padding:13px 14px;background:#fff;border:1px solid #ccd9d1;border-radius:9px;font-size:16px;font-weight:450;margin-top:7px}
 #paste-log{min-height:100px;resize:vertical;font:14px/1.4 monospace;color:var(--ink)}
 #portal .pw input{padding-right:48px}
-.pw,.search4{position:relative}
+.pw{position:relative}
 .pw button{position:absolute;right:14px;top:19px;color:#64736b}
 #portal .full{width:100%;min-height:47px}
 .switch4{text-align:center;font-size:14px;border-top:1px solid var(--edge);padding-top:20px;margin-top:20px}
 .note4{background:#e6f7ed;border:1px solid #cde9d9;color:#096649;padding:13px 16px;font-size:14px;line-height:1.6;border-radius:10px;overflow-wrap:anywhere;margin-bottom:15px}
 .note4.err{background:#fff4eb;color:#984525;border-color:#efd8c4}
-.workspace4{width:min(90%,840px);margin:0 auto;padding:45px 0 65px;overflow-wrap:anywhere}
-.workspace4 :is(.flex,.across),.foot{flex-wrap:wrap}
-.row4{margin:28px 0}
-.workspace4 p,.workspace4 details{margin:16px 0}
-.workspace4 summary{cursor:pointer;color:var(--green);font-weight:650}
-.settings4 h2{display:block}
-.workspace4 .setting{align-items:flex-start;padding:17px 0;cursor:pointer}
-.setting input{margin:1px 0 0;accent-color:var(--green);width:18px;height:18px;flex:none}
-.setting small{font-weight:500;font-size:13px}
-.projectList{max-height:330px;overflow:auto;margin-top:12px}
-.projectList .setting{padding:13px;border-bottom:1px solid var(--edge)}
-.projectList .setting:hover{background:#f3faf5}
-.search4{display:block;margin:20px 0}
-.search4 svg{position:absolute;left:14px;top:15px}
-#portal .search4 input{margin:0;padding-left:43px}
-.project4,.bottom4,.settings4 details,.missing{border-top:1px solid var(--edge);margin-top:18px;padding-top:18px}
-.missing{margin:0 0 12px}
-#portal .extra4{justify-content:space-between;padding-top:12px}
-.empty4{text-align:center;padding:48px 22px}
-.empty4 .picon,.empty4 p{margin:18px auto;max-width:480px}
-.empty4 h2{justify-content:center}
-#portal .red{color:#a93c29}
+/* The account controls and live review share the same content column. */
+:root{--rail:224px;--pad:clamp(20px,3.3vw,54px);--radius:13px;--gap:18px;font-family:Jakarta,system-ui,sans-serif;background:#f7f9f8;color:#172b25;--edge:#dce5e0}
+#portal{--green:#08674c}
+#portal .flex,#portal .across{flex-wrap:wrap}
+#portal .brand{line-height:1.4;color:#15352b;gap:8px}
+#portal .brand img{width:30px;height:34px}
+#portal .btn4{padding:10px 15px;border-radius:8px;gap:8px}
+#portal .btn4:disabled{cursor:default}
+#portal .accent{font-size:13px}
+#portal .red{color:#a13625}
+.authBack{min-height:100dvh;display:grid;place-items:center;padding-block:30px;background:radial-gradient(ellipse at center,#e9f5ed99,transparent 70%),radial-gradient(#bdcfc550 .75px,transparent .85px) 0 0/20px 20px,#f7faf8}
+.authCard{padding:35px 36px 25px;background:white;border:1px solid var(--edge);border-radius:18px}
+#portal .authCard .brand{margin-bottom:30px}
+#portal .authCard p{font-size:14px}
+#portal .authCard input{min-height:47px}
+.authCard .flex{flex-wrap:nowrap!important}
+.guestLinks{display:flex;gap:18px;margin-top:22px;justify-content:center;flex-wrap:wrap}
+.guestLinks a{display:flex;align-items:center;gap:6px;font-size:12px;color:#4e655c;font-weight:600}
+.guestLinks a:hover{text-decoration:underline}
+#portal .guestLinks svg{width:15px;height:15px}
+.rail{display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;width:var(--rail);background:white;border-right:1px solid var(--edge);padding:25px 15px 16px;z-index:3}
+.rail>.brand{padding:0 5px}
+.railLinks{display:grid;gap:4px;margin-top:39px}
+.railLinks button,.account4 button{display:flex;align-items:center;gap:12px;text-align:left;border-radius:8px;padding:12px 14px;font-size:14px;font-weight:600;color:#50615b}
+.railLinks button:hover,.account4 button:hover{background:#f4f6f5}
+.railLinks button[aria-current]{font-weight:700;color:#086049;background:#e4f4ed}
+.account4{border-top:1px solid var(--edge);padding-top:13px;margin-top:auto;display:flex;align-items:center;justify-content:space-between}
+.account4 button{padding:8px;font-size:13px;gap:8px}
+.identity4{min-width:0}
+.identity4 span{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border-radius:50%;background:#dff2e9;color:#086749;font-weight:800}
+.identity4 strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.console4,#dashboard{margin-left:var(--rail);padding-inline:var(--pad)}
+.content4,#main.wrap{width:100%;max-width:1240px;margin-inline:auto}
+.content4{padding-top:40px}
+.row4{margin-bottom:25px}
+.row4 h1{font-size:29px;font-weight:750;letter-spacing:-.045em}
+.table4{border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:white;box-shadow:0 1px 3px #172b2504;font-size:14px}
+.repoLine,.project4{padding:15px 20px;display:grid;grid-template-columns:minmax(145px,2fr) minmax(122px,1fr) minmax(105px,1fr) 105px;align-items:center;gap:14px}
+.repoLine+.repoLine,.project4+.project4{border-top:1px solid var(--line)}
+.repoLine.columns{padding-block:12px;background:#fbfcfb;font-size:12px;font-weight:650;color:#54635e}
+.repoTitle{display:flex;gap:10px;align-items:center;overflow-wrap:anywhere}
+.repoTitle svg{color:var(--green)}
+.last4,.finds4{font-size:13px;color:#52645e}
+.finds4 b{color:#a13237;font-size:11px;background:#fff0f0;margin-left:7px;border-radius:5px;padding:4px 6px;white-space:nowrap;display:inline-block}
+.mobileLabel{display:none}
+#portal .review4{padding:8px 10px;font-size:13px;justify-self:end}
+.project4{grid-template-columns:1fr auto;overflow-wrap:anywhere}
+.project4 small,.setting small{display:block;margin-top:4px;font-weight:500;font-size:12px}
+.nothing{padding:58px 14px;text-align:center}
+#portal .nothing>svg,#portal .connect4>svg{width:38px;height:38px;color:var(--green)}
+.nothing h2{justify-content:center;margin:15px 0 8px}
+.nothing p,#portal .panel p{font-size:14px}
+#dashboard{scroll-margin-top:18px}
+#dashboard .lead{margin:30px 0 18px;flex-wrap:wrap}
+#dashboard .title{flex-wrap:wrap;overflow-wrap:anywhere}
+#dashboard .grid{grid-template-columns:minmax(0,1.25fr) minmax(310px,1fr)}
+#dashboard .findings{grid-column:1/-1}
+#dashboard .hero{min-height:180px;grid-column:auto}
+#dashboard .hero-txt{padding:22px 25px}
+#dashboard .metric strong{font-size:3.25rem}
+#dashboard .stat{font-size:13px}
+#dashboard .stat+.stat{margin-left:10px;padding-left:10px}
+#dashboard .brief p{font-size:14px}
+#dashboard .actions .btn.icon{flex:none}
+#dashboard .actions{width:auto}
+#dashboard .actions .btn{font-size:13px}
+#dashboard .item{min-height:66px}
+#dashboard .thead{min-height:42px}
+#dashboard .description{overflow-wrap:anywhere}
+/* Native dialogs keep focus within the picker, including during list refresh. */
+#portal .panel{width:min(596px,94vw);max-height:min(850px,92dvh);overflow:hidden;border:1px solid #dde7e0;border-radius:16px}
+.panel[open]{display:flex;flex-direction:column}
+.panelHead,.panelFoot{flex:none;background:white;padding:17px 24px}
+.panelHead{border-bottom:1px solid var(--line)}
+.panelHead button{display:grid;place-items:center;padding:6px;border-radius:7px}
+.panelHead button:hover{background:#edf3f1}
+.panelBody{min-height:0;padding:21px 24px;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere;font-size:14px}
+.panelFoot{border-top:1px solid var(--edge);display:flex;gap:10px;justify-content:flex-end}
+.panel .search4{position:relative;display:block;margin:18px 0}
+#portal .search4 input{padding-left:42px;margin:0;font-size:14px}
+.search4 svg{position:absolute;left:14px;top:14px;color:#63756b}
+.selection{font-size:13px}
+.projectList{border:1px solid var(--edge);border-radius:9px;margin-top:10px;max-height:min(31dvh,260px);overflow-y:auto}
+.setting{display:flex;align-items:flex-start;gap:12px;padding:13px 0;cursor:pointer;line-height:1.4}
+.setting input{margin-top:2px}
+.projectList .setting{padding:12px 14px;align-items:center;gap:10px;font-size:13px;font-weight:600}
+.projectList .setting+.setting{border-top:1px solid var(--line)}
+.projectList .setting:has(:checked){background:#eef9f3;color:#07543e}
+.projectList .setting:hover{background:#e9f3ef}
+.projectList p{padding:16px}
+.missing{padding:14px 0 18px}
+.options,.profile4 details{border-top:1px solid var(--edge);padding-top:8px}
+.options .setting:last-child{padding-bottom:5px}
+#portal .panel small{font-size:12.5px}
+.profile4 p{margin:12px 0 20px}
+.profile4 details{margin-top:24px;padding-top:18px}
+.connect4{text-align:center;padding:16px 0}
+.connect4 h3{margin:15px 0 10px;font-size:21px}
+.connect4 p{margin:0 auto 20px;max-width:390px}
+#portal .connect4 button.accent{display:flex;margin:19px auto 0}
+@media(max-width:1150px){
+#dashboard .grid{grid-template-columns:minmax(0,1fr)}#dashboard .brief{grid-column:auto}#dashboard .hero{min-height:170px}
+#dashboard .metric strong{font-size:2.8rem}
+}
 @media(max-width:960px){
-#portal .navlinks{display:none}.landingIntro{grid-template-columns:1fr;gap:26px;padding:60px 0 82px}.pitch{text-align:center}.pitch>*{justify-content:center}.pitch h1{font-size:clamp(36px,8.3vw,68px)}.pitch p,.visual{margin:auto}.visual{width:min(100%,540px)}.trio{gap:4%}
+:root{--rail:0px}
+.rail{width:100%;position:static;display:grid;grid-template-columns:1fr auto;gap:12px;border-right:0;border-bottom:1px solid var(--edge);padding:15px var(--pad) 10px}
+.console4{padding:0}.content4{padding:24px var(--pad) 0}
+.railLinks{display:flex;grid-column:1/-1;grid-row:2;overflow:auto;margin:0}
+.railLinks button{white-space:nowrap;padding:10px;gap:7px;font-size:13px}
+.account4{border:none;padding:0;margin:0}.identity4 strong{max-width:140px}
+.rail>.brand{padding:0}
 }
 @media(max-width:680px){
-#portal .topbar>.wide{min-height:67px}#portal .brand{font-size:17px;gap:4px}.brand img{width:25px}#portal .topbar .flex{gap:5px}#portal .topbar :is(.btn4,.textBtn){font-size:12px;padding:10px 7px}#portal .topbar .btn4 svg{display:none}
-.landingIntro{padding:42px 0 60px;gap:22px}.pitch h1{font-size:9.3vw;margin:18px 0}#portal .pitch>p{font-size:15px}#portal .eyebrow{font-size:10px}
-#portal .ctas{gap:8px;margin:25px 0 15px}#portal .ctas .btn4{padding:13px 12px;font-size:13px;gap:6px}#portal .pitch small{font-size:10.5px;gap:4px}
-.visual{min-height:390px}.specimen{width:100%}.land{width:138%}.codepane{font-size:clamp(10px,3vw,13px)}.code b{width:34px;padding-right:10px}.filehead,.padtabs{padding-inline:14px}.tabs{gap:16px}.finding4{font-size:13px;min-height:113px}.float4{padding:9px 12px;bottom:-15px;font-size:12px}.float4 small{font-size:10px}
-.trio,.process{grid-template-columns:1fr;gap:28px;padding:40px 0}.process h2{font-size:34px}.box4{padding:20px}.workspace4{padding:28px 0}.workspace4 h1{font-size:25px}.workspace4 .project4 strong{min-width:0;max-width:100%}.authCard h1{font-size:25px}.authBack{padding:22px 0}
+:root{--pad:15px}
+#portal .brand{font-size:18px}
+#portal .rail .btn4{font-size:12px;padding:8px 11px;min-height:0}
+#portal .identity4 strong,.repoLine.columns{display:none}
+.railLinks{justify-content:space-between;gap:0}
+#portal .railLinks button{font-size:12px;padding:9px 7px}
+#portal .railLinks svg{display:none}
+.row4 h1{font-size:24px}
+.row4{margin-bottom:18px}
+#portal .row4 .btn4{font-size:12px;padding:9px 10px;gap:5px}
+.repoLine{padding:14px;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+.review4{grid-column:2;grid-row:1/3}.repoTitle{font-size:13px;gap:6px}
+.finds4,.last4{font-size:12px}.mobileLabel{display:inline}
+.project4{font-size:12px;padding:14px}
+.panelHead,.panelBody,.panelFoot{padding:15px}
+#portal .panelFoot .btn4{font-size:12px;padding:10px;gap:5px}
+#portal .panel small{font-size:12px}
+#portal .projectList .setting{padding:12px 10px;gap:7px}
+#dashboard .hero-txt{padding:18px}
+#dashboard .stats{width:100%;gap:6px;justify-content:space-between}
+#dashboard .stat+.stat{padding:0;margin:0}
+#dashboard .stat{font-size:12px}#dashboard .stat:before{display:none}
+#dashboard .lead{margin:22px 0 14px}
+.authCard{padding:26px 21px}
+.guestLinks{gap:12px}
+}
+@media(max-width:365px){
+#portal .railLinks button{font-size:11px;padding-inline:4px}
+#portal .panelFoot .btn4{padding-inline:7px}
+#dashboard .stat{font-size:11px;gap:4px}
 }

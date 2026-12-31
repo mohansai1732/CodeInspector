@@ -4,11 +4,11 @@ import {answer,chunks} from '../web/agent.js'
 // test for source selection on synthetic data, not a measure of open-world accuracy.
 const checks=[
  ['What should I address first?','dependency'],
- ['Can guests break any rules?','access'],
- ['Which user can break rules?','access'],
- ['What permissions did a guest have?','access'],
- ['Any unintended access?','access'],
- ['Which role tests failed?','access'],
+ ['Which dependencies need a patch?','dependency'],
+ ['Which advisory mentions batch-utils?','dependency'],
+ ['What did GitHub Actions report?','build'],
+ ['Explain the profile changes bug on studio-web','bug'],
+ ['Is the default branch protected?','branch'],
  ['What should I review on studio-web?','build'],
  ['Which job failed in CI?','build'],
  ['What is wrong with my build?','build'],

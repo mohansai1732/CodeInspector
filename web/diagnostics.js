@@ -58,7 +58,7 @@ export function withDiagnostics(r,d){
 }
 export function standaloneReport(name,raw){
   const r=report(name,'Local report')
-  for(const k of ['branch','build','ci','dependency','code','secret','access','bug'])r.checks[k]=check('skip','Not included in this local report.')
+  for(const k of ['branch','build','ci','dependency','code','secret','bug'])r.checks[k]=check('skip','Not included in this local report.')
   return withDiagnostics(r,parseResults(name,raw))
 }
 // Normalize already generated SARIF 2.1.0 findings. Never load artifact URIs, fixes,
