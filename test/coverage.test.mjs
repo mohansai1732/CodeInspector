@@ -191,3 +191,51 @@ test('a batch of 12 projects and 6000 test failures produces one compact model r
   assert(!JSON.stringify(payload).includes('PRIVATE'))
   assert.equal(compare(restored,reports).added.length,0)
 })
+
+test('Dependabot follows numeric repository links and keeps cursors, filters and the original endpoint',async()=>{
+  const row=number=>({number,state:'open'})
+  const {client,calls}=mock((leaf,url)=>{
+    if(!leaf)return Response.json({full_name:repo,id:512,default_branch:'main'})
+    if(leaf!=='/dependabot/alerts')return
+    assert.equal(url.searchParams.get('state'),'open')
+    assert.equal(url.searchParams.get('per_page'),'100')
+    const cursor=url.searchParams.get('after')
+    if(cursor==='second==')return Response.json([row(200),row(201)])
+    const start=cursor==='first+/'?101:1
+    const next=start===1?'first%2B%2F':'second%3D%3D'
+    return Response.json(Array.from({length:100},(_,i)=>row(start+i)),{headers:{
+      link:'<https://api.github.com/repositories/512/dependabot/alerts?per_page=100&state=open&after='+next+'>; rel="next"'
+    }})
+  },'mock-token')
+  const r=await client.scan(repo)
+  assert.equal(r.checks.dependency.state,'ok')
+  assert.equal(r.items.length,201)
+  assert.equal(calls.filter(c=>c.leaf==='/dependabot/alerts').length,3)
+  assert(calls.every(c=>c.url.pathname.startsWith(path)))
+})
+test('pagination rejects changed repository IDs, endpoints and filters without dropping the first page',async()=>{
+  for(const next of ['513/dependabot/alerts?state=open','512/issues?state=open','512/dependabot/alerts?state=closed']){
+    const {client,calls}=mock(leaf=>{
+      if(!leaf)return Response.json({full_name:repo,id:512,default_branch:'main'})
+      if(leaf==='/dependabot/alerts')return Response.json([{number:1,state:'open'}],{headers:{
+        link:'<https://api.github.com/repositories/'+next+'&per_page=100&after=abc>; rel="next"'
+      }})
+    },'mock-token')
+    const r=await client.scan(repo)
+    assert.equal(r.checks.dependency.state,'partial')
+    assert.match(r.checks.dependency.note,/could not be verified/)
+    assert.equal(r.items.length,1)
+    assert.equal(calls.length,8)
+  }
+})
+test('a rate limit after the first page explains why totals are partial',async()=>{
+  const {client}=mock((leaf,url)=>{
+    if(leaf!=='/dependabot/alerts')return
+    if(url.searchParams.has('after'))return new Response(null,{status:429})
+    return Response.json([{number:1,state:'open'}],{headers:{link:'<'+url.href+'&after=abc>; rel="next"'}})
+  },'mock-token')
+  const r=await client.scan(repo)
+  assert.equal(r.checks.dependency.state,'partial')
+  assert.match(r.checks.dependency.note,/rate limit/)
+  assert.equal(r.items.length,1)
+})

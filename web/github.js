@@ -5,12 +5,17 @@ const origin='https://api.github.com'
 const maxPages=4
 const pageSize=100
 export const pollMinutes=(n,authenticated)=>authenticated?15:n>=6?65:Math.max(15,n*7)
-function nextPage(link,path){
+function nextPage(link,path,repoId){
   const match=(link||'').match(/<([^>]+)>;\s*rel="next"/i)
   if(!match)return null
   // Treat pagination URLs as untrusted. Never forward credentials to another origin or endpoint.
   const next=new URL(match[1]),base=new URL(path,origin)
-  if(next.origin!==origin||next.username||next.password||next.hash||next.pathname!==base.pathname)throw Error('Unsupported paging link.')
+  // GitHub can replace /repos/owner/name with /repositories/{id} on later pages.
+  // Validate that alias against metadata and reuse the original endpoint for requests.
+  const alias=Number.isSafeInteger(repoId)&&repoId>0
+    ?base.pathname.replace(/^\/repos\/[^/]+\/[^/]+\//,'/repositories/'+repoId+'/'):null
+  if(next.origin!==origin||next.username||next.password||next.hash||
+     (next.pathname!==base.pathname&&next.pathname!==alias))throw Error('Unsupported paging link.')
   for(const [key,val] of base.searchParams){
     if(!['page','before','after','since'].includes(key)&&next.searchParams.get(key)!==val)throw Error('Paging changed the selected filters.')
   }
@@ -18,11 +23,11 @@ function nextPage(link,path){
     if(next.searchParams.getAll(key).length!==1||(!base.searchParams.has(key)&&!['page','after','before','since'].includes(key)))
       throw Error('Unsupported paging parameters.')
   }
-  return next.pathname+next.search
+  return base.pathname+next.search
 }
 // Project only the fields used in the review. Do not retain issue bodies, secrets, logs or source.
 function project(kind,data){
-  if(kind==='meta')return {full_name:data?.full_name,default_branch:data?.default_branch,language:data?.language,has_issues:data?.has_issues}
+  if(kind==='meta')return {id:data?.id,full_name:data?.full_name,default_branch:data?.default_branch,language:data?.language,has_issues:data?.has_issues}
   if(kind==='branch')return {protected:data?.protected}
   if(kind==='build')return requireList(data?.workflow_runs).map(({id,name,workflow_id,run_number,conclusion,created_at,updated_at})=>({id,name,workflow_id,run_number,conclusion,created_at,updated_at}))
   if(kind==='ci')return requireList(data?.check_runs).map(({id,name,status,conclusion,completed_at,app,output})=>({id,name,status,conclusion,completed_at,appId:app?.id,annotations:output?.annotations_count}))
@@ -91,20 +96,21 @@ export function github(token='',request=globalThis.fetch) {
     }else cache.delete(path)
     return result
   }
-  async function pages(path,kind,limit=maxPages){
+  async function pages(path,kind,limit=maxPages,repoId){
     const rows=[],seen=new Set()
-    let partial=false,total=0
+    let reason="",total=0
     while(path&&seen.size<limit){
-      if(seen.has(path)){partial=true;break}
+      if(seen.has(path)){reason='GitHub repeated a page link.';break}
       seen.add(path)
       try{
         const page=await get(path,kind)
         total=Math.max(total,page.total||0)
         rows.push(...page.data)
-        path=nextPage(page.link,path)
+        path=nextPage(page.link,path,repoId)
       }catch(e){
         if(seen.size===1&&!rows.length)throw e
-        partial=true;break
+        reason=e.message.startsWith('GitHub ')?e.message:'The next page link could not be verified.'
+        break
       }
     }
     const distinct=new Map()
@@ -113,7 +119,9 @@ export function github(token='',request=globalThis.fetch) {
       if(key===undefined)throw Error('GitHub returned an entry without a reference.')
       if(!distinct.has(key))distinct.set(key,row)
     }
-    return {data:[...distinct.values()],more:!!path||partial||total>distinct.size}
+    if(!reason&&path)reason='Reached the '+limit+'-page review limit.'
+    if(!reason&&total>distinct.size)reason='GitHub reported more records than it returned.'
+    return {data:[...distinct.values()],reason}
   }
   async function list(input){
     if(!input.trim()&&!token)throw Error('Enter a username or repository.')
@@ -137,11 +145,11 @@ export function github(token='',request=globalThis.fetch) {
     async function read(kind,path,convert){
       onStep(name,kind)
       try{
-        const {data,more}=kind==='branch'?await get(root+path,kind):await pages(root+path,kind)
+        const {data,reason}=kind==='branch'?await get(root+path,kind):await pages(root+path,kind,maxPages,meta.id)
         const formatted=kind==='build'?{workflow_runs:data}:data
         const {items,note,partial=false}=convert(name,formatted,meta.default_branch)
         r.items.push(...items)
-        r.checks[kind]=check(more||partial?'partial':'ok',note+(more?' · paging incomplete':''))
+        r.checks[kind]=check(reason||partial?'partial':'ok',note+(reason?' · Partial results. '+reason:''))
       }catch(err){r.checks[kind]=check('error',err.message)}
     }
     await read('branch','/branches/'+branch,branchResult)
