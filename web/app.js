@@ -429,7 +429,7 @@ async function generate(system,input){
   try {return await session.prompt(input)} finally {session.destroy()}
 }
 function chatHTML(){
-  return chat.map(m=>`<div class="question">${esc(m.q)}</div><div class="answer"><small>${icon('spark',15)} ${m.result?'Review assistant':'Retrieving evidence…'}</small>
+  return chat.map(m=>`<div class="question">${esc(m.q)}</div><div class="answer"><small>${icon('spark',15)} ${m.result?esc(m.result.engine||'Review assistant'):'Retrieving evidence…'}</small>
     ${m.result?`<p>${esc(m.result.text)}</p>${m.result.refs.map((ref,i)=>`<details><summary>[${i+1}] ${esc(ref.title)}</summary><p>${esc(ref.text)}</p>${ref.url?external(ref.url,'Read guide'):''}</details>`).join('')}`:''}</div>`).join('')
 }
 function ask(item=null){
