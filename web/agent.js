@@ -185,9 +185,27 @@ export const instruction='You are a read-only maintenance assistant. Use only th
 export function prompt(q,refs){
   return JSON.stringify({question:clean(q,500),evidence:refs.map((r,i)=>({source:i+1,title:r.title,excerpt:clean(r.text,950)}))})
 }
-export async function answer(q,reports,{notes=[],focus=null,generate,neural=true,remote,request}={}){
-  const result=retrieve(clean(q,500),reports,notes,focus)
-  if(['runtime','syntax'].includes(result.refs[0]?.item?.kind)||result.refs[0]?.item?.key?.startsWith('npm-'))return {...result,engine:'Local evidence'}
+export async function answer(q,reports,options={}){
+  const {notes=[],focus=null}=options
+  // Keep user evidence in the invocation closure. Only stage markers enter callbacks.
+  let evidence, output
+  const search=()=>{
+    evidence=retrieve(clean(q,500),reports,notes,focus)
+    return ['runtime','syntax'].includes(evidence.refs[0]?.item?.kind)||evidence.refs[0]?.item?.key?.startsWith('npm-') ? 'evidence' : 'explain'
+  }
+  const compose=async route=>{
+    output=route==='evidence' ? {...evidence,engine:'Local evidence'} : await generateAnswer(evidence,q,options)
+    return 'complete'
+  }
+  const runtime=typeof window==='undefined'
+    ? await import('../frontend/chain-runtime.js')
+    : await import('./chain-runtime.js').catch(()=>null)
+  if(runtime)await runtime.runChain(search,compose)
+  else await compose(search())
+  return output
+}
+
+async function generateAnswer(result,q,{generate,neural=true,remote,request}){
   let fallback={...result,engine:'Local search'}
   if(neural){try {const {grounded}=await import('./generator.js');fallback=grounded(result)} catch { /* keep evidence-only fallback */ }}
   if(remote && result.refs[0]?.item && !result.refs[0].item.stale){
