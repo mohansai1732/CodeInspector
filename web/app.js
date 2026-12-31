@@ -18,7 +18,6 @@ let cachedCount=0, mode='demo', reports=[], api=null, last=started, errors=[]
 let busy=false, names=[], timer, toastTimer, runController=0, watch=false, notify=false, engine='rnn'
 let checked=new Set(), inbox=[], unread=0, notes=[], chat=[], scope=null
 let filter=defaults()
-let engineSelected=false
 let engines={gemini:false},autoBrief=false,generated=null,personalDiagnostics={},rowLimit=40
 const remoteEngine=()=>engine==='gemini'?engine:null
 const reportLabel=()=>cachedCount&&cachedCount===reports.length?'Saved review':cachedCount?'Includes saved reviews':labels[mode]
@@ -31,7 +30,6 @@ async function detectEngines(){
     const data=await res.json()
     engines={gemini:data.gemini===true}
     if(!['localhost','127.0.0.1'].includes(location.hostname)&&!account.verified())engines.gemini=false
-    if(engines.gemini&&!engineSelected&&engine==='rnn'&&!$('cloud')&&!$('chat'))engine='gemini'
   }catch{/* Static hosting keeps the built-in model. */}
 }
 async function makeBrief(auto=false){
@@ -565,7 +563,7 @@ document.addEventListener('change',async e=>{
   }
   if(el.id==='type') setImport()
   if(el.id==='cloud'){
-    engineSelected=true;engine=el.checked?'gemini':'rnn';generated=null
+    engine=el.checked?'gemini':'rnn';generated=null
     if(engine!=='gemini')autoBrief=false
     if($('auto-toggle')){$('auto-toggle').disabled=engine!=='gemini';$('auto-toggle').checked=autoBrief}
     render()
@@ -591,7 +589,7 @@ setInterval(()=>{
 function clearWorkspace(){
   account.clear()
   runController++;busy=false;pending=null;notify=false;close();resetSession()
-  mode='demo';reports=[];main.replaceChildren();$('toast').hidden=true;engine='rnn';engineSelected=false
+  mode='demo';reports=[];main.replaceChildren();$('toast').hidden=true;engine='rnn'
 }
 const account=makeAccount({toast,run:async(client,names)=>{
   if(!client.cached)void detectEngines()
