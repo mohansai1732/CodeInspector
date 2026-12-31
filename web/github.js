@@ -27,7 +27,8 @@ function nextPage(link,path,repoId){
 }
 // Project only the fields used in the review. Do not retain issue bodies, secrets, logs or source.
 function project(kind,data){
-  if(kind==='meta')return {id:data?.id,full_name:data?.full_name,default_branch:data?.default_branch,language:data?.language,has_issues:data?.has_issues}
+  if(kind==='meta')return {id:data?.id,full_name:data?.full_name,default_branch:data?.default_branch,language:data?.language,
+    has_issues:data?.has_issues,secretScanningOff:data?.security_and_analysis?.secret_scanning?.status==='disabled'}
   if(kind==='branch')return {protected:data?.protected}
   if(kind==='build')return requireList(data?.workflow_runs).map(({id,name,workflow_id,run_number,conclusion,created_at,updated_at})=>({id,name,workflow_id,run_number,conclusion,created_at,updated_at}))
   if(kind==='ci')return requireList(data?.check_runs).map(({id,name,status,conclusion,completed_at,app,output})=>({id,name,status,conclusion,completed_at,appId:app?.id,annotations:output?.annotations_count}))
@@ -77,9 +78,9 @@ export function github(token='',request=globalThis.fetch) {
         blockedUntil=Math.max(Date.now()+seconds*1000,remaining==='0'?reset||0:0)
         throw Error('GitHub rate limit reached. Retry after '+new Date(blockedUntil).toLocaleTimeString()+'.')
       }
-      if(res.status===401)throw Error('GitHub rejected the token. Check its expiry and access.')
-      if(res.status===403)throw Error('GitHub denied this read. Check permissions and feature availability.')
-      if(res.status===404)throw Error('Unavailable. Check the name, feature settings and repository access.')
+      if(res.status===401)throw Object.assign(Error('GitHub rejected the token. Check its expiry and access.'),{reason:'access'})
+      if(res.status===403)throw Object.assign(Error('GitHub denied this read. Check permissions and feature availability.'),{reason:'access'})
+      if(res.status===404)throw Object.assign(Error('Unavailable. Check the name, feature settings and repository access.'),{reason:'access'})
       throw Error('GitHub returned HTTP '+res.status+'.')
     }
     let data,total
@@ -150,18 +151,21 @@ export function github(token='',request=globalThis.fetch) {
         const {items,note,partial=false}=convert(name,formatted,meta.default_branch)
         r.items.push(...items)
         r.checks[kind]=check(reason||partial?'partial':'ok',note+(reason?' · Partial results. '+reason:''))
-      }catch(err){r.checks[kind]=check('error',err.message)}
+      }catch(err){
+        r.checks[kind]={...check('error',err.message),reason:err.reason==='access'?'access':'retry'}
+      }
     }
     await read('branch','/branches/'+branch,branchResult)
     await read('build','/actions/runs?branch='+branch+'&per_page='+pageSize,buildResult)
     await read('ci','/commits/'+branch+'/check-runs?filter=latest&per_page=100',ciResult)
     if(meta.has_issues!==false)await read('bug','/issues?labels=bug&state=open&per_page=100',bugResult)
-    else r.checks.bug=check('skip','Issues are disabled for this repository.')
+    else r.checks.bug={...check('skip','Issues are disabled for this repository.'),reason:'disabled'}
     if(token){
       await read('dependency','/dependabot/alerts?state=open&per_page=100',dependencyResult)
       await read('code','/code-scanning/alerts?state=open&per_page=100',codeResult)
       await read('secret','/secret-scanning/alerts?state=open&hide_secret=true&per_page=100',secretResult)
     }else for(const k of ['dependency','code','secret'])r.checks[k]=check('skip','Requires an authorized read-only GitHub connection.')
+    if(meta.secretScanningOff)r.checks.secret.reason='disabled'
     r.items.sort(rank)
     return r
   }

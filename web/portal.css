@@ -196,3 +196,43 @@
 @media(max-width:560px){
   .singleRepo .item .description{grid-row:1/3}
 }
+
+/* Repository setup stays compact so the report is always easy to reach. */
+.setup-strip{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 var(--gap);padding:12px 16px;text-align:left;border:1px solid #cde2d8;border-radius:12px;background:#f0f8f4;color:#184b3d;font-size:14px}
+.setup-strip:hover{background:#e7f4ed;border-color:#9dc9b4}
+.setup-strip.complete{background:white;border-color:var(--edge)}
+.setup-mark{flex:none;display:grid;place-items:center;width:30px;height:30px;background:#d9efe3;border-radius:9px;color:#085f44}
+.setup-strip small{font-size:13px;margin-left:14px;color:#506960}
+.setup-action,.setup-link,.setup-repo,.setup-name{display:flex;align-items:center;gap:7px}
+.setup-action,.setup-link{margin-left:auto;font-weight:700;color:var(--green);white-space:nowrap;font-size:13px}
+.setup-dialog{width:min(690px,94vw)}
+.setup-dialog .dialog-body{font-size:14px;padding-top:18px}
+.setup-dialog .dialog-body>p{font-size:13px;color:var(--muted);margin:9px 0 16px}
+.setup-dialog label{font-weight:700}
+#setup-repo{display:block;width:100%;margin-top:6px;border:1px solid var(--edge);border-radius:8px;background:white;padding:10px;font-weight:600}
+.setup-list{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--line)}
+.setup-list li,.setup-end{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 0;border-top:1px solid var(--line)}
+.setup-name{flex-wrap:wrap}
+.setup-text small{display:block;margin-top:5px}
+.setup-dialog small{font-size:12.5px}
+.setup-state{font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px;color:#805115;background:#fff3d7}
+.setup-state.readable{color:#105d45;background:#e4f6ed}
+.setup-link{gap:4px;padding-block:7px}
+.setup-link span{font-size:16px}
+.setup-link:hover{text-decoration:underline}
+.setup-end{border:0;padding:17px 0 12px}
+.setup-end .btn{flex:none}
+.setup-end small{color:var(--ink)}
+@media(max-width:760px){
+  .setup-strip small{display:block;margin:2px 0 0;font-size:12px}
+}
+@media(max-width:560px){
+  .setup-strip{gap:7px;font-size:13px;padding:11px}
+  .setup-action{gap:2px;font-size:12px}
+  .setup-mark{display:none}
+  .setup-list li{display:block;padding:13px 0 6px}
+  .setup-link{width:fit-content;margin:0}
+  .setup-end{gap:8px;flex-wrap:wrap}
+  .setup-end .btn{width:100%}
+  .setup-dialog .dialog-head h2{font-size:17px}
+}

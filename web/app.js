@@ -1,6 +1,7 @@
 import {sources,levels,guideFor} from './core.js'
 import {clean,allItems,count,compare,preserve,importSnapshot,snapshot,evidenceURL} from './core.js'
 import {mount} from './portal.js'
+import {setupBanner,setupDialog,setupList} from './setup.js'
 import {makeAccount} from './account.js'
 import {cloudReview,localBrief,setReviewAuth} from './brief.js'
 import {parseResults,withDiagnostics,standaloneReport} from './diagnostics.js'
@@ -110,10 +111,11 @@ function render(){
   </div></div>
   <div id="progress" role="status">${busy?'Reading from GitHub…':''}</div>
   ${errors.length?`<div class="notice alert">${icon('warn')}<div>${errors.map(e=>esc(e.repo)+' — '+esc(e.message)).join('<br>')}</div></div>`:''}
+  ${mode==='live'&&api?.managed?setupBanner(reports):''}
   ${overview()}
   <footer><span>${icon('shield',16)} Read-only</span><div>${btn('import','Import data','upload','link small')}${btn('export','Export report','download','link small')}</div></footer>`
   showRows()
-  if(busy) main.querySelectorAll('[data-do="run"],[data-do="connect"]').forEach(b=>b.disabled=true)
+  if(busy) main.querySelectorAll('[data-do="run"],[data-do="connect"],[data-do="setup"]').forEach(b=>b.disabled=true)
 }
 function overview(){
   const items=list(), total=items.length, rc=reports.length
@@ -183,6 +185,9 @@ function filters(){
   modal('Filter findings',`<form id="filters" class="fields">${reports.length>1?select('Repository','repo',reports.map(r=>[r.repo,r.repo])):''}
     ${select('Severity','level',levels.map(l=>[l,l]))}${select('Source','kind',Object.entries(sources))}${select('Review status','reviewed',['Open','Reviewed','Stale'].map(l=>[l,l]))}
     <div class="dialog-actions">${btn('reset','Clear filters','','link')}<button class="btn primary">Apply filters</button></div></form>`)
+}
+function setupIndex(){
+  return Number($('setup-repo')?.value||0)
 }
 function coverage(kind){
   modal('Check coverage',`<p>A check counts when its source returned a complete response for the selected window. A zero can mean missing permission. Coverage cannot guarantee security.</p>${reports.map(r=>`<h3>${esc(r.repo)}</h3>${coverageRows(r,kind)}`).join('')}
@@ -509,6 +514,16 @@ document.addEventListener('click',async e=>{
         if(account.user){close();return window.dispatchEvent(new Event('add-repository'))}
         return connect()
       }
+      case 'setup':
+        if(mode==='live'&&api?.managed&&reports[j])modal('Repository setup',setupDialog(reports,j),'setup-dialog')
+        return
+      case 'setup-refresh':{
+        const chosen=reports[setupIndex()]
+        if(mode!=='live'||!api?.managed||!chosen)return
+        close()
+        // Use the current authenticated client. Refresh just this repository, even in Review all.
+        return await checkNow({client:api,names:[chosen.repo],poll:false,automatic:false})
+      }
       case 'run':return await checkNow()
       case 'brief':return await makeBrief()
       case 'more':rowLimit+=40;return showRows()
@@ -545,6 +560,9 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',async e=>{
   const el=e.target
+  if(el.id==='setup-repo'&&reports[setupIndex()]){
+    $('setup-list').innerHTML=setupList(reports[setupIndex()])
+  }
   if(el.id==='type') setImport()
   if(el.id==='cloud'){
     engineSelected=true;engine=el.checked?'gemini':'rnn';generated=null

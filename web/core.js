@@ -121,7 +121,10 @@ export function importSnapshot(data){
     for(const k of Object.keys(sources)) {
       const c=raw.checks[k]
       if(['diagnostic','analysis','syntax','runtime'].includes(k)&&!c&&!raw.items.some(i=>i?.kind===k))continue
-      if(c && ['ok','partial','error','skip'].includes(c.state)) r.checks[k]=check(c.state,c.note)
+      if(c && ['ok','partial','error','skip'].includes(c.state)){
+        r.checks[k]=check(c.state,c.note)
+        if(['access','disabled','retry'].includes(c.reason))r.checks[k].reason=c.reason
+      }
       else r.checks[k]=check('skip','No evidence in this file.')
     }
     // Older snapshots may include retired role comparisons.

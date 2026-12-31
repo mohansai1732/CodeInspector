@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const allow=[
   'index.html','jakarta-OFL.txt','jakarta.woff2','portal.css','portal.js','logs.js','account.js','mark.svg','style.css','app.js','core.js','github.js','demo.js','agent.js',
-  'ui.js','generator.js','weights.js','sw.js','brief.js','diagnostics.js'
+  'ui.js','setup.js','generator.js','weights.js','sw.js','brief.js','diagnostics.js'
 ]
 const mime={woff2:'font/woff2',js:'text/javascript',html:'text/html; charset=utf-8',svg:'image/svg+xml',ttf:'font/ttf',css:'text/css',txt:'text/plain'}
 const assets={}

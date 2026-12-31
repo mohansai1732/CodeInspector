@@ -19,6 +19,12 @@ Choose **Review** on the dashboard to see one project. **Back to dashboard** res
 
 Click your email or avatar for **Change password** and **Change email**. Confirm the new address using the link in its inbox, sign in again and enable alerts for that address if needed. Use **Forgot password?** on the sign-in screen to request a reset link.
 
+## Improve review coverage
+
+Open a connected project and choose **View setup**. In a combined review, select a repository in the dialog. Each link opens that repository’s GitHub settings in a new tab. GitHub Issues, Dependabot alerts, code scanning, secret scanning and Actions are optional. Check the instructions for any source that needs attention. Click **Run again** in the dialog after saving a change to refresh only the selected repository.
+
+The checklist uses the last review. **Readable** means GitHub answered a request, even for an empty list. **Off** requires explicit evidence. **Check access** can indicate permissions or feature availability. **Partial** and **Try later** can indicate incomplete results or a temporary failure. Opening the checklist does not change settings or make extra GitHub requests.
+
 ## Test a deployment log
 
 Open [Review a log](https://codeinspector-7za3.onrender.com/#logs) without signing in, or choose **Add logs** on an existing review. Paste the following example, select **Import** and ask “How many npm vulnerabilities were reported?”
