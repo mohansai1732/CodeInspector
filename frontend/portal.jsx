@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useLayoutEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowRight,ChevronRight,Github,Search,Mail,RefreshCw,ExternalLink,Plus,Eye,EyeOff,LogOut,History,FolderGit2,Settings2,FileText,LayoutDashboard,X} from 'lucide-react'
+import {ArrowRight,ChevronRight,Github,Search,Mail,RefreshCw,ExternalLink,Plus,Eye,EyeOff,LogOut,History,FolderGit2,FileText,LayoutDashboard,X} from 'lucide-react'
 
 const docs='https://github.com/mohansai1732/CodeInspector/blob/main/docs/SETUP.md'
 const brand=<a className="brand" href="#dashboard"><img src="./mark.svg" alt=""/>CodeInspector</a>
@@ -72,26 +72,72 @@ function Preferences({cfg,syntax,parse,auto,watch,busy}){
   </div>
 }
 
+function matchesQuery(repo,query){
+  const value=query.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\/$/,'').replace(/\.git$/i,'')
+  return repo.name.toLowerCase().includes(value.toLowerCase())
+}
+
 // Changes stay in this dialog until Save. Closing unmounts the draft.
-function AccountPanel({a,me,profile,close,onSave,callback,disconnect,remove}){
+function AccountPanel({a,me,profile,close,onSave,callback,disconnect,remove,reviewPublic}){
   const [syntax,parse]=useState(!!me.syntax),[auto,watch]=useState(!!me.auto)
   const [mail,subscribe]=useState(!!me.mail&&!!a.user?.emailVerified),[waiting,pending]=useState(false)
   const [available,list]=useState(null),[ids,select]=useState(()=>me.repos.map(r=>r.id))
   const [q,search]=useState(''),[connect,link]=useState(false),[reload,refresh]=useState(0)
   const [busy,wait]=useState(false),[error,fail]=useState(''),[note,say]=useState('')
   const cfg=a.config, picker=!profile&&!!me.login
+  const [loading,setLoading]=useState(picker),[added,highlight]=useState(()=>new Set())
+  const previousList=useRef(null),returning=useRef(false)
+  const installation=Number.isSafeInteger(me.installationId)&&me.installationId>0
+    ?'https://github.com/settings/installations/'+me.installationId:cfg.install
+  function refreshList(){
+    returning.current=false
+    setLoading(true);refresh(n=>n+1)
+  }
+  // Only recheck on return from the access link. Mobile browsers can fire both events.
+  useEffect(()=>{
+    if(!picker)return
+    function onReturn(){
+      if(returning.current&&!document.hidden)refreshList()
+    }
+    window.addEventListener('focus',onReturn)
+    document.addEventListener('visibilitychange',onReturn)
+    return ()=>{
+      window.removeEventListener('focus',onReturn)
+      document.removeEventListener('visibilitychange',onReturn)
+    }
+  },[picker])
   useEffect(()=>{
     if(!picker)return
     let cancel=false
-    fail('');list(null)
-    a.api('repositories').then(result=>{
+    fail('');say('')
+    a.api('repositories').then(({repos})=>{
       if(cancel)return
-      const allowed=new Set(result.repos.map(r=>r.id))
+      const allowed=new Set(repos.map(r=>r.id))
+      const before=previousList.current
+      const fresh=before?repos.filter(r=>!before.has(r.id)):[]
+      previousList.current=allowed
       select(previous=>previous.filter(id=>allowed.has(id)))
-      list(result.repos)
-    }).catch(e=>{if(!cancel)fail(a.describe(e))})
+      highlight(new Set(fresh.map(r=>r.id)))
+      if(fresh.length){
+        search(value=>fresh.every(r=>matchesQuery(r,value))?value:'')
+        say('Select the new repositories below, then save your selection.')
+      }else if(before){
+        say('No new repositories found. Check that you saved access on GitHub.')
+      }
+      list(repos)
+    }).catch(e=>{if(!cancel){list(null);fail(a.describe(e))}})
+      .finally(()=>{if(!cancel)setLoading(false)})
     return ()=>{cancel=true}
   },[reload,picker])
+  function quickReview(){
+    const changed=ids.length!==me.repos.length||me.repos.some(r=>!ids.includes(r.id))||
+      syntax!==!!me.syntax||auto!==!!me.auto
+    if(changed&&!confirm('Discard unsaved changes and start a public review?'))return
+    close()
+    const query=q.trim()
+    const target=query&&me.login&&!query.includes('/')?me.login+'/'+query:query||me.login||''
+    reviewPublic(target,true)
+  }
   async function act(fn){
     if(busy)return
     wait(true);fail('');say('')
@@ -108,11 +154,13 @@ function AccountPanel({a,me,profile,close,onSave,callback,disconnect,remove}){
     await save()
   }
   const prefs=<Preferences {...{cfg,syntax,parse,auto,watch,busy}}/>
-  const matches=available?.filter(r=>r.name.toLowerCase().includes(q.trim().toLowerCase()))
-  const actions=picker&&available?<><button className="btn4" disabled={busy} onClick={()=>act(()=>save())}>Save selection</button>
-    <button className="btn4 dark" disabled={!ids.length||busy} onClick={()=>act(()=>save(true))}>Save & review <ArrowRight/></button></>:null
+  const matches=available?.filter(r=>matchesQuery(r,q))
+    .sort((a,b)=>Number(added.has(b.id))-Number(added.has(a.id)))
+  const actions=picker&&available?<><button className="btn4" disabled={busy||loading} onClick={()=>act(()=>save())}>Save selection</button>
+    <button className="btn4 dark" disabled={!ids.length||busy||loading} onClick={()=>act(()=>save(true))}>Save & review <ArrowRight/></button></>:null
+  const publicAction=<button type="button" className="accent" disabled={busy} onClick={quickReview}>Review a public repository once <ArrowRight/></button>
   return <Dialog title={profile?'Profile & settings':'Add repository'} close={close} busy={busy} footer={actions}>
-    <Notice text={error} error/><Notice text={note}/>
+    <Notice text={error} error/>{!picker&&<Notice text={note}/>}
     {profile?<div className="profile4">
       <strong className="flex"><Mail/>{me.email}</strong>
       <p>{a.user?.emailVerified?'Verified email':'Verify your email only if you want critical alerts.'}</p>
@@ -137,19 +185,26 @@ function AccountPanel({a,me,profile,close,onSave,callback,disconnect,remove}){
       <p>Choose your personal account and the repositories to share. Click Install on GitHub, then return here to authorize read access.</p>
       {cfg.install?<><a className="btn4 dark" href={cfg.install} target="_blank" rel="noreferrer" onClick={()=>link(true)}>{connect?'Reopen GitHub':'Choose repositories on GitHub'} <ExternalLink/></a>
         <button className="accent" disabled={busy} onClick={()=>act(async()=>{location.assign((await a.api('connect')).url)})}>Continue after installation <ArrowRight/></button></>:setupLink}
+      {publicAction}
     </div>:<>
       <div className="across"><strong className="flex"><Github/> @{me.login}</strong>
-        <button disabled={busy} className="accent" onClick={()=>refresh(x=>x+1)}><RefreshCw/> Refresh list</button></div>
-      <label className="search4"><Search/><input type="search" placeholder="Search repositories" aria-label="Search repositories" value={q} onChange={e=>search(e.target.value)}/></label>
-      {!available?!error&&<p role="status">Loading repositories…</p>:<>
+        <button disabled={busy||loading} className="accent" onClick={refreshList}><RefreshCw/> {loading?'Refreshing…':'Refresh list'}</button></div>
+      <label className="search4"><Search/><input type="search" placeholder="Search by name or GitHub URL" aria-label="Search repositories" value={q} onChange={e=>search(e.target.value)}/></label>
+      <Notice text={note}/>
+      {available&&<>
         <div className="across selection"><small>Checked repositories stay on your dashboard.</small><b>{ids.length} / 12</b></div>
-        <div className="projectList">{matches.map(r=><label className="setting" key={r.id}>
-          <input type="checkbox" disabled={busy||(!ids.includes(r.id)&&ids.length>=12)} checked={ids.includes(r.id)} onChange={e=>select(e.target.checked?[...ids,r.id]:ids.filter(id=>id!==r.id))}/>
-          <FolderGit2/><span>{r.name}</span></label>)}
-          {!matches.length&&<p>{q?'No matching repositories.':'No repositories available. Check GitHub access and refresh.'}</p>}</div>
-        <div className="across missing"><small>Missing a repository?</small><a className="accent" href="https://github.com/settings/installations" target="_blank" rel="noreferrer">Manage GitHub access <ExternalLink/></a></div>
-        {prefs}
+        <div className="projectList" key={reload} aria-busy={loading}>{matches.map(r=><label className="setting" key={r.id}>
+          <input type="checkbox" disabled={busy||loading||(!ids.includes(r.id)&&ids.length>=12)} checked={ids.includes(r.id)} onChange={e=>select(e.target.checked?[...ids,r.id]:ids.filter(id=>id!==r.id))}/>
+          <FolderGit2/><span>{r.name}</span>{added.has(r.id)&&<b className="newRepo">New</b>}</label>)}
+          {!matches.length&&<p>{q?'No match in your connected repositories.':'No repositories shared yet.'}</p>}</div>
       </>}
+      <div className="moreRepos">
+        {installation&&<a className="btn4" href={installation} target="_blank" rel="noopener noreferrer"
+          onClick={()=>{returning.current=true}}><Plus/> Add from GitHub <ExternalLink/></a>}
+        <small>On GitHub, go to <b>Repository access → Select repositories</b>. Keep existing projects selected, add more and click <b>Save</b>. This list refreshes when you return.</small>
+        {publicAction}
+      </div>
+      {available&&prefs}
     </>}
   </Dialog>
 }
@@ -225,11 +280,10 @@ function Dashboard({a,ui,go,route,callback}){
         <button aria-current={!history?'page':undefined} onClick={()=>navigate(false)}><LayoutDashboard/> Dashboard</button>
         {user&&<button aria-current={history?'page':undefined} onClick={()=>navigate(true)}><History/> Review history</button>}
         <button disabled={busy} onClick={()=>{navigate(false);ui.importLogs()}}><FileText/> Add logs</button>
-        {user&&<button disabled={!me||busy} onClick={()=>open('profile')}><Settings2/> Profile</button>}
       </div>
       <div className="account4">
-        {user?<><button className="identity4" disabled={!me||busy} onClick={()=>open('profile')} title={user.email}>
-          <span>{user.email?.[0]?.toUpperCase()}</span><strong>{me?.login?'@'+me.login:user.email}</strong></button>
+        {user?<><button className="identity4" disabled={!me||busy} onClick={()=>open('profile')} title={user.email} aria-label={'Open profile for '+user.email} aria-haspopup="dialog">
+          <span>{user.email?.[0]?.toUpperCase()}</span><strong>{user.email}</strong></button>
           <button title="Sign out" aria-label="Sign out" disabled={busy} onClick={()=>signout().catch(e=>fail(a.describe(e)))}><LogOut/></button></>:
           <a className="btn4 dark full" href="#login">Sign in <ArrowRight/></a>}
       </div>
@@ -265,7 +319,7 @@ function Dashboard({a,ui,go,route,callback}){
           </section>
         </>)}
     </div>
-    {panel&&me&&<AccountPanel {...{a,me,callback,disconnect}} profile={panel==='profile'} close={()=>open(null)} onSave={saved} remove={()=>signout(true)}/>}
+    {panel&&me&&<AccountPanel {...{a,me,callback,disconnect}} reviewPublic={ui.public} profile={panel==='profile'} close={()=>open(null)} onSave={saved} remove={()=>signout(true)}/>}
   </div>
 }
 

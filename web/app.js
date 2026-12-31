@@ -186,7 +186,18 @@ function startDemo(){
   addInbox('Sample review','Review the sample findings.',list().slice(0,3))
   render()
 }
-function connect(value=''){
+function connect(value='',once=false){
+  if(once){
+    modal('One-time public review',`<form id="connection" data-once class="fields" autocomplete="off">
+      <p>Check public workflows, commit checks, branch protection and reported bugs. Private alerts, source checks and email require a connected repository.</p>
+      <label>GitHub username or repository URL<input id="target" type="text" required maxlength="180" placeholder="username or owner/repo" value="${esc(value)}" autocapitalize="none" spellcheck="false"></label>
+      <small>This replaces the current report and imported notes in this tab. Your saved repositories stay the same.</small>
+      <small role="alert" id="failure"></small>
+      <div class="dialog-actions">${btn('connect','Back')}<button class="btn primary" type="submit">Find repositories</button></div>
+    </form>`)
+    $('target').focus()
+    return
+  }
   modal('Connect GitHub',`<form id="connection" class="fields" autocomplete="off">
     ${btn('account',account.user?'Dashboard':'Sign in to save repositories','github','compact')}
     <p>Read your repositories directly from GitHub. Connecting replaces the current session, including any imported notes.</p>
@@ -204,7 +215,8 @@ function connect(value=''){
 let pending=null
 async function findRepos(form){
   if(pending||busy) return
-  const token=$('token').value.trim(), input=$('target').value.trim()
+  const once=form.hasAttribute('data-once')
+  const token=once?'':$('token').value.trim(), input=$('target').value.trim()
   if(token&&!/^github_pat_[A-Za-z0-9_]{20,}$/.test(token)) throw new Error('Use a fine-grained GitHub token, or leave this field empty.')
   const client=github(token)
   const submit=form.querySelector('[type=submit]')
@@ -213,13 +225,13 @@ async function findRepos(form){
   try {
     const repos=await client.list(input)
     if(!form.isConnected||!dlg.open) return
-    pending={client,repos}
+    pending={client,repos,once,input}
     modal('Choose repositories',`<form id="choose" class="fields"><p>Select up to 12 repositories you maintain. ${client.authenticated?'GitHub will check which alerts you can read.':'This review uses public data only.'}</p>
     <div class="choices">${repos.map((r,j)=>`<label class="option"><input type="checkbox" value="${j}" ${j<2?'checked':''}>${icon('repo')}${esc(r)}</label>`).join('')}</div>
-    <label class="option"><input type="checkbox" id="poll" checked>Recheck automatically while this tab is open</label>
-    ${engine==='gemini'?`<label class="option"><input type="checkbox" id="auto-brief" checked>Use Gemini for new or changed findings</label><small>Only categories, counts and severity go to Google. Keep this off for sensitive projects.</small>`:''}
-    <small>New findings appear in the inbox. You can change notifications in Settings.</small>
-    <small id="failure" role="alert"></small><div class="dialog-actions">${btn('connect','Back')}<button type="submit" class="btn primary">Run first check</button></div></form>`)
+    ${once?'':`<label class="option"><input type="checkbox" id="poll" checked>Recheck automatically while this tab is open</label>`}
+    ${!once&&engine==='gemini'?`<label class="option"><input type="checkbox" id="auto-brief" checked>Use Gemini for new or changed findings</label><small>Only categories, counts and severity go to Google. Keep this off for sensitive projects.</small>`:''}
+    ${once?'':'<small>New findings appear in the inbox. You can change notifications in Settings.</small>'}
+    <small id="failure" role="alert"></small><div class="dialog-actions">${btn('connect','Back')}<button type="submit" class="btn primary">${once?'Run review':'Run first check'}</button></div></form>`)
   } finally {submit.disabled=false;submit.textContent='Find repositories'}
 }
 function progress(repo,step){
@@ -451,7 +463,7 @@ document.addEventListener('submit',async e=>{
         const selected=Array.from(form.querySelectorAll('.choices input:checked'),el=>pending.repos[+el.value])
         if(!selected.length||selected.length>12) throw new Error('Choose between 1 and 12 repositories.')
         const client=pending.client;pending=null
-        return await checkNow({client,names:selected,poll:$('poll').checked,automatic:$('auto-brief')?.checked})
+        return await checkNow({client,names:selected,poll:!!$('poll')?.checked,automatic:$('auto-brief')?.checked})
       }
       case 'quick':{const q=form.elements.q.value;form.reset();ask();return await send(q)}
       case 'chat':return await send(form.elements.q.value)
@@ -474,7 +486,13 @@ document.addEventListener('click',async e=>{
       case 'close':if($('running'))return stop();pending=null;return close()
       case 'stop':return stop()
       case 'account':close();return portal.go(account.user?'dashboard':'login')
-      case 'connect':pending=null;if(account.user){close();return window.dispatchEvent(new Event('add-repository'))}return connect()
+      case 'connect':{
+        const prior=pending
+        pending=null
+        if(prior?.once)return connect(prior.input,true)
+        if(account.user){close();return window.dispatchEvent(new Event('add-repository'))}
+        return connect()
+      }
       case 'run':return await checkNow()
       case 'brief':return await makeBrief()
       case 'more':rowLimit+=40;return showRows()
@@ -550,7 +568,7 @@ setReviewAuth(account.headers)
 const portal=mount(account,{
   clear:clearWorkspace,close,running:()=>busy,hasReport:()=>reports.length>0,
   demo:()=>{startDemo();void detectEngines()},
-  public:value=>connect(value),
+  public:connect,
   importLogs:()=>importDialog(0,'diagnostic'),
   toast
 })

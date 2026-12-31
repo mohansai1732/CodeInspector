@@ -82,6 +82,21 @@ test('account access is isolated by UID and only mail requires a verified addres
   assert.equal((await api.account('review',auth,{id:41})).mail,'off')
   assert.equal(ctx.sent.length,0)
 })
+test('only the connected user gets their installation ID and newly shared repos require explicit selection',async()=>{
+  const ctx=fixture(),api=service(env,ctx)
+  const next={id:42,name:'alice/second'}
+  const me=await api.account('me',auth,{installationId:123})
+  assert.equal(me.installationId,31)
+  assert.equal((await api.account('me',{authorization:'Bearer other'},{uid:'alice'})).installationId,null)
+  assert.deepEqual((await api.account('repositories',auth,{})).repos,[repo])
+  await assert.rejects(api.account('save',auth,{ids:[41,42]}),{status:403})
+  ctx.client.list=async()=>[repo,next]
+  assert.deepEqual((await api.account('repositories',auth,{})).repos,[repo,next])
+  assert.deepEqual((await api.account('me',auth,{})).repos,[repo])
+  assert.deepEqual((await api.account('save',auth,{ids:[41,42]})).repos,[repo,next])
+  ctx.client.list=async()=>[repo]
+  await assert.rejects(api.account('save',auth,{ids:[41,42]}),{status:403})
+})
 test('cannot save unauthorized IDs, duplicate IDs or another email address',async()=>{
   const ctx=fixture(),api=service(env,ctx)
   await assert.rejects(api.account('save',auth,{ids:[999]}),{status:403})

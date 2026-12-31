@@ -54,9 +54,9 @@
 .railLinks button[aria-current]{font-weight:700;color:#086049;background:#e4f4ed}
 .account4{border-top:1px solid var(--edge);padding-top:13px;margin-top:auto;display:flex;align-items:center;justify-content:space-between}
 .account4 button{padding:8px;font-size:13px;gap:8px}
-.identity4{min-width:0}
+.identity4{min-width:0;flex:1}
 .identity4 span{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border-radius:50%;background:#dff2e9;color:#086749;font-weight:800}
-.identity4 strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.identity4 strong{min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:1.45}
 .console4,#dashboard{margin-left:var(--rail);padding-inline:var(--pad)}
 .content4,#main.wrap{width:100%;max-width:1240px;margin-inline:auto}
 .content4{padding-top:40px}
@@ -116,7 +116,11 @@
 .projectList .setting:has(:checked){background:#eef9f3;color:#07543e}
 .projectList .setting:hover{background:#e9f3ef}
 .projectList p{padding:16px}
-.missing{padding:14px 0 18px}
+.newRepo{margin-left:auto;padding:3px 7px;border-radius:6px;color:#056146;background:#ddf5eb;font-size:11px}
+.moreRepos{display:grid;gap:9px;justify-items:start;padding:15px 0 18px}
+#portal .moreRepos .btn4{color:var(--green);border-color:#b2d1c5;font-size:13px;gap:7px}
+#portal .moreRepos small{line-height:1.55}
+#portal .moreRepos .accent{gap:6px}
 .options,.profile4 details{border-top:1px solid var(--edge);padding-top:8px}
 .options .setting:last-child{padding-bottom:5px}
 #portal .panel small{font-size:12.5px}
@@ -136,7 +140,7 @@
 .console4{padding:0}.content4{padding:24px var(--pad) 0}
 .railLinks{display:flex;grid-column:1/-1;grid-row:2;overflow:auto;margin:0}
 .railLinks button{white-space:nowrap;padding:10px;gap:7px;font-size:13px}
-.account4{border:none;padding:0;margin:0}.identity4 strong{max-width:140px}
+.account4{border:none;padding:0;margin:0}.identity4 strong{max-width:154px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .rail>.brand{padding:0}
 }
 @media(max-width:680px){
