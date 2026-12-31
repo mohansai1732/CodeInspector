@@ -148,3 +148,19 @@ GitHub can delay scheduled runs or disable them on inactive public repositories.
 - [Workflow runs](https://docs.github.com/en/rest/actions/workflow-runs), [branch metadata](https://docs.github.com/en/rest/branches/branches), [Dependabot alerts](https://docs.github.com/en/rest/dependabot/alerts) and [code scanning alerts](https://docs.github.com/en/rest/code-scanning/code-scanning) define the data contracts.
 - [RAG stages](https://www.elastic.co/what-is/retrieval-augmented-generation), [Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api), [Ollama chat API](https://docs.ollama.com/api/chat) and [Qwen model sizes](https://ollama.com/library/qwen2.5) informed retrieval and local inference choices.
 - [Browser notifications](https://developer.mozilla.org/en-US/docs/Web/API/Notifications_API), [Actions notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs), [scheduling](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) and [runner billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) describe operational limits.
+
+## Review orchestration and local answers
+
+Signed-in repository reviews use LangGraph in lib/review-graph.mjs. Each run prepares
+metadata, collects delivery checks, issues and existing GitHub alerts, then branches
+to static parsing only when both the account and service enable it. Public reviews
+reuse the same GitHub steps directly. The graph has no persistent checkpoint.
+History and notifications still run after successful finalization.
+
+In web/agent.js, LangChain Core sequences local retrieval and answer composition.
+The first stage selects direct evidence for syntax, runtime and npm diagnostics.
+Other questions use the existing grounded answer engine and citation checks.
+The browser loads the runtime on demand and can use the same stages directly
+if the asset is unavailable. Only routing markers pass between runnables.
+No model API key, external vector store or LangSmith account is required.
+Online summaries require explicit opt-in. The migration adds no new detection rules.
